@@ -23,6 +23,7 @@ from datetime import datetime
 import logichat
 from crm import aplicar, decidir_cambios
 import cotizador
+import promos
 import despacho
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -108,7 +109,8 @@ def analizar(contacto, mensajes):
                              if not m.get("fromAI") and not m.get("fromMe"))
     escrita = cantidad_escrita(texto_despues)
     cantidad = fotos if (fotos and escrita > fotos * 2 and escrita < 12) else (escrita or fotos)
-    total = PRECIOS.get(producto, {}).get(cantidad, 0)
+    total = promos.precio_total(cantidad if producto == "camisetas" else 0,
+                                cantidad if producto == "pantalonetas" else 0) if producto and cantidad else 0
 
     direccion = next((t for t in textos_cliente if RE_DIRECCION.search(t) and re.search(r"\d", t)), "")
     telefono = next(iter(RE_TELEFONO.findall(todo_cliente)), "")
@@ -130,8 +132,8 @@ def analizar(contacto, mensajes):
 
     faltan = [n for n, v in (("cantidad", cantidad), ("talla", talla), ("dirección", direccion),
                              ("teléfono", telefono), ("cédula", cedula), ("medio de pago", pago)) if not v]
-    if cantidad > 6:
-        faltan.append("cotización especial (más de 6 / posible mayorista)")
+    if cantidad >= promos.MAYOR_DESDE:
+        faltan.append("pedido por mayor: confirmar cantidades por talla")
     precio_txt = f"${total:,}".replace(",", ".") if total else "por cotizar"
     resumen = (f"{'Interesado en ' + producto if producto else 'Producto sin definir'}"
                f"{' talla ' + talla if talla else ''}. "

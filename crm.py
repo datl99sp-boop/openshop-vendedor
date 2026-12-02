@@ -44,7 +44,7 @@ def decidir_cambios(contacto, a, etapas, asesores, etiquetas):
     nuevas = [l for l in etiquetas if l["name"].lower() in
               {"camisetas": ["camisetas"], "pantalonetas": ["pantalonetas"],
                "ambos": ["camisetas", "pantalonetas"]}.get(a["producto"], [])]
-    if a["cantidad_prendas"] >= 12:
+    if a["cantidad_prendas"] >= 7:
         nuevas += [l for l in etiquetas if l["name"].lower() == "mayorista"]
     faltan = [l for l in nuevas if l["id"] not in actuales]
     if faltan:

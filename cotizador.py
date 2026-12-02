@@ -31,6 +31,8 @@ def saliente(m):
 
 def armar_mensaje(producto, talla, n, total, tiene_direccion):
     uno, varios = NOMBRES[producto]
+    if n >= promos.MAYOR_DESDE:
+        return mensaje_mayor(producto, talla, n, total, tiene_direccion)
     combo = promos.NOMBRES_COMBO.get(n, "")
     talla_txt = f" talla {talla}" if talla else ""
     lineas = []
@@ -57,6 +59,20 @@ def armar_mensaje(producto, talla, n, total, tiene_direccion):
                       "1️⃣ Al recibir (contraentrega)\n"
                       f"2️⃣ Transferencia: 5 % de descuento, te queda en {pesos(round(total * 0.95))}\n"
                       "3️⃣ Addi  4️⃣ Sistecrédito  5️⃣ Link de pago")
+    return "\n".join(lineas)
+
+
+def mensaje_mayor(producto, talla, n, total, tiene_direccion):
+    _, varios = NOMBRES[producto]
+    unidad = promos.MAYOR[producto]
+    otro = promos.OTRO[producto]
+    lineas = [f"¡Excelente! 🔥 Con {n} {varios} ya entras a precio por mayor: {pesos(unidad)} c/u → {pesos(total)}.",
+              f"Puedes combinar diseños y tallas, y sumar {otro} también a precio por mayor "
+              f"({pesos(promos.MAYOR[otro])} c/u). Es una muy buena inversión si quieres arrancar a revender 💼",
+              "Mándame cuántas quieres de cada talla (por ejemplo: 3 M, 3 L, 2 XL) para dejar tu pedido listo."]
+    if not tiene_direccion:
+        lineas.append("Y pásame: Nombre completo, Cédula, Teléfono, Dirección (con barrio) y Ciudad, "
+                      "y te confirmo el envío y la forma de pago 🙌")
     return "\n".join(lineas)
 
 
@@ -99,8 +115,8 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     texto_cliente = " ".join((m.get("text") or m.get("transcription") or "") for m in despues if not saliente(m))
     escrita = cantidad_escrita(texto_cliente)
     n = len(fotos) if (escrita > len(fotos) * 2 and escrita < 12) else (escrita or len(fotos))
-    total = precios.get(producto, {}).get(n)
-    if not total:
+    total = promos.precio_total(n if producto == "camisetas" else 0, n if producto == "pantalonetas" else 0)
+    if not total or n > 60:
         return None, f"{n} prendas: cotización especial"
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
