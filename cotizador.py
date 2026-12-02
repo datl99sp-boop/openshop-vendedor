@@ -54,11 +54,14 @@ def armar_mensaje(producto, talla, n, total, tiene_direccion):
         otro, valor = cruzada
         partes.append(f"🎁 Y por tu compra, puedes sumar una {otro[:-1]} por solo {pesos(valor)}. "
                       f"¿Te comparto el catálogo de {otro}? Dime tu talla 😉")
-    if tiene_direccion:
-        partes.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
+    # No se piden datos hasta que el cliente confirme qué lleva (producto, diseños, cantidad y talla).
+    las = "las" if n > 1 else "la"
+    if not talla:
+        partes.append(f"¿En qué talla {las} quieres? 😊")
+    elif tiene_direccion:
+        partes.append(f"¿Confirmamos {'estas ' + str(n) if n > 1 else 'esta'}? Si me dices que sí, reviso disponibilidad en bodega y te confirmo 🙌")
     else:
-        partes.append(f"Para {'enviártelas' if n > 1 else 'enviártela'} de una vez, pásame:\n"
-                      "Nombre completo\nCédula\nTeléfono\nDirección (con barrio)\nCiudad")
+        partes.append(f"¿Confirmamos {'estas ' + str(n) if n > 1 else 'esta'} en talla {talla}? Si me dices que sí, seguimos con tu envío 🙌")
     return partes
 
 
@@ -81,7 +84,7 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
 RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
                         r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop|"
                         r"🚚 Envío totalmente gratis|🎁 Y por tu compra|Para enviárte|Dato: con el Trío|Por solo \$|"
-                        r"🛡️ Garantía extendida|Listo, voy a revisar disponibilidad|Y pásame: Nombre)")
+                        r"🛡️ Garantía extendida|Listo, voy a revisar disponibilidad|Y pásame: Nombre|¿Confirmamos esta|¿En qué talla l)")
 
 
 def es_del_sistema(m):
