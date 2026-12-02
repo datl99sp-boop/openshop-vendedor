@@ -24,7 +24,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Respuesta corta a una promoción («¿cuáles son?», «sí», «dale») = enviar el catálogo de inmediato.
 - Fotos: SEGUNDA OPCIÓN. El bot nunca ofrece fotos por su cuenta (lo normal: catálogo + captura). Solo si pide fotos o el link no abre, preguntar talla; el sistema envía TODAS las fotos de su talla desde el Drive del día, numeradas. El bot nunca escribe listas «Diseño 1, 2…», nunca dice «ya tengo tus fotos» si no las hay, nunca pide hashtags.
 - Mensajes enredados («Man de mefoto») se interpretan por intención.
-- Si el cliente ya eligió («me gustaron estas», fotos, «la verde y la azul») y luego da la talla, NUNCA se reenvía el catálogo: se confirma la selección y se cotiza.
+- Si el cliente ya eligió («me gustaron estas», «esta me gustó», fotos, «la verde y la azul»), NUNCA se reenvía el catálogo ni se pregunta «¿cuántas?»: «esta/esa» = 1, «estas/esas» = las fotos enviadas. El bot dice «¡Buena elección! 🔥 Ya te confirmo el total» y el sistema cotiza.
 - Calidad «1.1», «AAA», «réplica», «¿originales?»: es pregunta de calidad → «tipo original», importado del Perú, algodón peruano 220 g, marquillas tejidas, detalles, garantía y cambio de talla. Nunca afirmar marca auténtica. Nunca tomar «1.1» como número de diseño.
 - Marcas: no decir que no hay ni que sí; mandar la carpeta de su talla para que revise todo lo disponible.
 - Tallas que no manejamos (3XL, 4XL…): decirlo con amabilidad, mostrar las reales y ofrecer la más cercana con medidas.
