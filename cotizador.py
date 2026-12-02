@@ -169,9 +169,9 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     if estado.get(clave) == ultima.get("ts"):
         return None, "ya cotizado"
     i_ult = msgs.index(ultima)
-    if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < ASESOR_ACTIVO_S
-           and not es_del_sistema(m)
-           for m in msgs):
+    if any(m.get("fromMe") and not m.get("fromAI") and not es_del_sistema(m)
+           and (ahora - (m.get("ts") or 0) / 1000 < ASESOR_ACTIVO_S or (m.get("ts") or 0) > (ultima.get("ts") or 0))
+           for m in msgs):   # un asesor escribió hace poco o después de las fotos: él atiende
         return None, "asesor atendiendo"
     texto_cliente = " ".join((m.get("text") or m.get("transcription") or "") for m in despues if not saliente(m))
     escrita = cantidad_escrita(texto_cliente)

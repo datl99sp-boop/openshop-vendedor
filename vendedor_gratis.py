@@ -17,7 +17,9 @@ import argparse
 import json
 import os
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import logichat
@@ -210,8 +212,7 @@ def ronda(args, estado):
               f"{(cambios.get('stage') or {}).get('name') or '(igual)'} · {a['cantidad_prendas']} {a['producto']} "
               f"{a['talla']} · ${a['total_cotizado']:,}")
         if args.modo == "sombra":
-            os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
-            json.dump(estado, open(ESTADO, "w"))
+            guardar_estado(estado)
     return salida
 
 
@@ -253,6 +254,32 @@ def marcar_por_revisar(tel, contacto):
     labs.append(_ETIQUETA_REVISAR["id"])
     logichat.request("PATCH", f"/api/contacts/{tel}", {"labels": labs, "updatedAt": int(time.time() * 1000)})
     contacto["labels"] = labs
+
+
+_POOL_VITRINA = ThreadPoolExecutor(max_workers=2)
+_HILOS_VITRINA = []
+
+
+def _vitrina_fondo(tel, carpetas, prod, talla, estado, quien):
+    try:
+        enviadas = vitrina.enviar_vitrina(tel, carpetas, prod, talla)
+        estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod,
+                                 "refs": [n for _, _, n in enviadas]}
+        print(f"{datetime.now():%H:%M:%S} 🖼️ vitrina: {len(enviadas)} fotos enviadas a {quien}")
+    except Exception as e:  # noqa: BLE001
+        print(f"{datetime.now():%H:%M:%S} ! vitrina fallida: {type(e).__name__}")
+
+
+def _crm_fondo(args, estado):
+    try:
+        ronda(args, estado)
+    except Exception as e:  # noqa: BLE001
+        print(f"{datetime.now():%H:%M:%S} ! CRM fallido: {type(e).__name__ if SILENCIOSO else e}")
+
+
+def guardar_estado(estado):
+    os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
+    json.dump(dict(estado), open(ESTADO, "w"))
 
 
 def ronda_cotizar(args, estado):
@@ -315,10 +342,9 @@ def ronda_cotizar(args, estado):
             estado["chk:" + tel] = conv.get("lastTs") or 0
             quien = "chat" if SILENCIOSO else tel
             if args.cotizar:
-                enviadas = vitrina.enviar_vitrina(tel, carpetas, prod, talla)
-                estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod,
-                                         "refs": [n for _, _, n in enviadas]}
-                print(f"{datetime.now():%H:%M:%S} 🖼️ vitrina: {len(enviadas)} fotos enviadas a {quien}")
+                # Se envía en segundo plano: el resto de chats sigue atendiéndose mientras salen las fotos.
+                estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod, "refs": []}
+                _HILOS_VITRINA.append(_POOL_VITRINA.submit(_vitrina_fondo, tel, carpetas, prod, talla, estado, quien))
             else:
                 print(f"{datetime.now():%H:%M:%S} 🖼️ (prueba) enviaría fotos de {prod} {talla} a {quien}")
             continue
@@ -337,8 +363,7 @@ def ronda_cotizar(args, estado):
         else:
             print(f"{datetime.now():%H:%M:%S} 💬 (prueba) cotizaría a {quien}: {texto if not SILENCIOSO else ''}")
     if args.modo == "sombra":
-        os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
-        json.dump(estado, open(ESTADO, "w"))
+        guardar_estado(estado)
 
 
 def main():
@@ -357,11 +382,18 @@ def main():
     inicio, ultimo_crm = time.time(), 0
     estado = json.load(open(ESTADO)) if (args.modo == "sombra" and os.path.exists(ESTADO)) else {}
     salida = None
+    hilo_crm = None
     while True:
         try:
             ronda_cotizar(args, estado)
-            if time.time() - ultimo_crm >= args.cada_crm:
-                salida = ronda(args, estado)
+            # El CRM revisa decenas de chats y tarda minutos: va en segundo plano para no frenar
+            # las cotizaciones, las fotos y las ventas, que se revisan cada minuto.
+            if time.time() - ultimo_crm >= args.cada_crm and not (hilo_crm and hilo_crm.is_alive()):
+                if args.vigilar:
+                    hilo_crm = threading.Thread(target=_crm_fondo, args=(args, estado), daemon=True)
+                    hilo_crm.start()
+                else:
+                    salida = ronda(args, estado)
                 ultimo_crm = time.time()
         except Exception as e:  # noqa: BLE001
             print(f"{datetime.now():%H:%M:%S} ! ronda fallida: {type(e).__name__ if SILENCIOSO else e}")
@@ -370,6 +402,16 @@ def main():
         if not args.vigilar or (args.duracion and time.time() - inicio + args.vigilar > args.duracion):
             if salida and not SILENCIOSO:
                 print("Informe:", salida)
+            limite = time.time() + 60
+            for h in _HILOS_VITRINA:
+                try:
+                    h.result(timeout=max(1, limite - time.time()))
+                except Exception:  # noqa: BLE001
+                    pass
+            if hilo_crm:
+                hilo_crm.join(timeout=max(1, limite - time.time()))
+            if args.modo == "sombra":
+                guardar_estado(estado)
             break
         time.sleep(args.vigilar)
 

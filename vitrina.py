@@ -84,6 +84,15 @@ def enviar_vitrina(tel, folder_ids, producto, talla):
     if not fotos:
         return []
     talla_txt = f" en talla {talla}" if talla else ""
+    # Mientras llegan las fotos, el bot de Logichat se calla: si no, se inventa listas «Diseño 1, 2…».
+    logichat.request("POST", "/cliente/contact-ia", {"contactId": tel, "iaDisabled": True})
+    try:
+        return _enviar_todo(tel, fotos, producto, talla_txt)
+    finally:
+        logichat.request("POST", "/cliente/contact-ia", {"contactId": tel, "iaDisabled": False})
+
+
+def _enviar_todo(tel, fotos, producto, talla_txt):
     logichat.request("POST", f"/cliente/meta/send/{tel}", {"to": tel, "text": (
         f"¡Claro! 📸 Te mando todos los diseños de {producto}{talla_txt} que tenemos hoy. Van numerados 👇")})
     numeradas = [(i, fid, nombre) for i, (fid, nombre) in enumerate(fotos, 1)]

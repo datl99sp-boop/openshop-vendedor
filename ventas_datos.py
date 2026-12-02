@@ -31,6 +31,7 @@ RE_CIUDAD = re.compile(r"\b(ciudad|municipio|departamento)\s*[:\-]|\b(bogot[aá]
                        r"cartagena|bucaramanga|c[uú]cuta|pereira|manizales|ibagu[eé]|villavicencio|santa marta|"
                        r"neiva|pasto|monter[ií]a|valledupar|armenia|sincelejo|popay[aá]n|tunja|floridablanca|"
                        r"gir[oó]n|piedecuesta|soacha|bello|envigado|itag[uü][ií]|soledad|palmira|yopal|riohacha)\b", re.I)
+RE_SI = re.compile(r"^(s[ií]+|si se[ñn]or|sr|correcto|exacto|as[ií] es|claro|dale|ok|listo|esos|los mismos|a esos)\b", re.I)
 RE_PRECIO = re.compile(r"\$\s?(\d{2,3}(?:[.,]\d{3})+)")
 
 
@@ -54,6 +55,18 @@ def datos_completos(msgs, ahora=None):
             bool(RE_DIRECCION.search(t) and re.search(r"\d", t))
         if n >= 3:
             return True, m.get("ts") or 0
+    # El asesor/bot repite los datos («A esos mismos datos?») y el cliente confirma «sí».
+    for i, m in enumerate(msgs):
+        if _cliente(m) or ahora - (m.get("ts") or 0) / 1000 > VENTANA_S:
+            continue
+        t = _txt(m)
+        tiene_dir = bool(RE_DIRECCION.search(t) and re.search(r"\d", t)) or bool(
+            RE_CIUDAD.search(t) or RE_NOMBRE.search(t) or re.search(r"direcci[oó]n|esos (mismos )?datos", t, re.I))
+        if not (tiene_dir and (RE_TELEFONO.search(t) or RE_CEDULA.search(t))) or RE_PRECIO.search(t):
+            continue
+        resp = next((x for x in msgs[i + 1:i + 6] if _cliente(x)), None)
+        if resp and RE_SI.match(_txt(resp).strip()):
+            return True, resp.get("ts") or 0
     con_dir = [m for m in recientes if RE_DIRECCION.search(_txt(m)) and re.search(r"\d", _txt(m))]
     todo = " ".join(_txt(m) for m in recientes)
     if con_dir and (RE_TELEFONO.search(todo) or RE_CEDULA.search(todo)):
