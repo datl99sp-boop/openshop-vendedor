@@ -108,7 +108,8 @@ def numeros_elegidos(texto, maximo):
 
 
 RE_PIDE_FOTOS = re.compile(
-    r"(m[aá]nd|man\s*d|env[ií]|p[aá]s|comp[aá]rt|ense[ñn]|mu[eé]str)\w*\s*(me|nos)?\s*(unas?\s+|las\s+|algunas\s+|m[aá]s\s+)?f+o+t+[oiu]"
+    r"(m[aá]nd|man\s*d|env[ií]|p[aá]s|comp[aá]rt|ense[ñn]|mu[eé]str|mostr|regal|reg[aá]l|facilit|regalar)\w*\s*(me|nos)?\s*(unas?\s+|las\s+|los\s+|algunas\s+|m[aá]s\s+)?f+o+t+[oiu]"
+    r"|(espero|esperando|y) (las |los )?fot[oi]|quiero ver (las |unas )?fot[oi]|me (regalas|das|pasas|mandas|env[ií]as) (las |unas )?fot[oi]"
     r"|tien(es|en) fotos|hay fotos|ver (las |unas )?fotos|fotos? (por ?fa|por favor|de (los|las) dise)|^\s*fot[oi]\w*\s*[?!.]*\s*$"
     r"|no (me )?(abre|carga|sirve|funciona|deja)\b|no puedo (abrir|ver) (el )?(link|enlace|cat[aá]logo)",
     re.I)
@@ -133,6 +134,11 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     pide_ahora = bool(pedidos)
     pendiente = estado.get("vitpend:" + tel, 0) > ya
     if not (pide_ahora or pendiente):
+        return None
+    # Si ya se le mandaron las fotos hace menos de 30 min, no se repiten (puede estar esperando que carguen).
+    ult_vitrina = (estado.get("vitn:" + tel) or {}).get("ts", 0)
+    if ahora * 1000 - ult_vitrina < 30 * 60 * 1000:
+        estado["vit:" + tel] = ts_ult
         return None
     if ahora - max(ts_ult, estado.get("vitpend:" + tel, 0)) / 1000 > 3 * 3600:
         return None
