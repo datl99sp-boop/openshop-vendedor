@@ -6,6 +6,7 @@ y le pide que responda con los números que le gustan. El cotizador entiende «1
 
 Configuración: VITRINA_FOTOS (por defecto 6). Se activa con --vitrina.
 """
+import base64
 import json
 import os
 import random
@@ -40,7 +41,13 @@ def fotos_carpeta(folder_id):
 
 
 def url_foto(file_id):
-    return f"https://lh3.googleusercontent.com/d/{file_id}=w900"
+    return f"https://lh3.googleusercontent.com/d/{file_id}=w900-rj"   # JPG liviano (~100 KB)
+
+
+def foto_base64(file_id):
+    r = urllib.request.urlopen(urllib.request.Request(url_foto(file_id), headers={"User-Agent": "Mozilla/5.0"}),
+                               timeout=30)
+    return "data:image/jpeg;base64," + base64.b64encode(r.read()).decode()
 
 
 def elegir(fotos, n):
@@ -54,9 +61,16 @@ def elegir(fotos, n):
 
 
 def _enviar_foto(tel, i, fid):
+    """Logichat solo envía imágenes como adjunto en base64; el texto va como pie de foto."""
     for _ in range(2):
+        try:
+            data = foto_base64(fid)
+        except Exception:  # noqa: BLE001
+            time.sleep(2)
+            continue
         st, r = logichat.request("POST", f"/cliente/meta/send/{tel}",
-                                 {"to": tel, "mediaUrl": url_foto(fid), "mediaType": "image", "text": f"Diseño {i}"})
+                                 {"to": tel, "text": f"Diseño {i}",
+                                  "media": {"type": "image", "name": f"diseno-{i}.jpg", "data": data}})
         if st == 200 and isinstance(r, dict) and r.get("ok", True) and not r.get("windowClosed"):
             return True
         time.sleep(2)
