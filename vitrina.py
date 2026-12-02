@@ -100,6 +100,9 @@ def enviar_vitrina(tel, folder_ids, producto, talla):
 def numeros_elegidos(texto, maximo):
     """«quiero la 3, 15 y 22» → {3, 15, 22}. Solo números de diseños enviados; ignora tallas, precios y teléfonos."""
     t = texto.lower()
+    # «1.1», «1:1», «AAA» son preguntas de calidad, no números de diseño
+    if re.search(r"\b\d\s*[.:]\s*\d\b|\baaa\+?\b|r[eé]plica|original", t):
+        return set()
     t = re.sub(r"talla\s*\d+|jean\s*\d+|\$\s*[\d.]+|\d{4,}|\d+\s*(mil|k)\b", " ", t)
     return {int(n) for n in re.findall(r"\b(\d{1,3})\b", t) if 1 <= int(n) <= maximo}
 
