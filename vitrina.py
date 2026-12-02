@@ -12,11 +12,12 @@ import random
 import re
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import logichat
 
-N_FOTOS = int(os.environ.get("VITRINA_FOTOS", "6"))
-CACHE_S = 6 * 3600
+N_FOTOS = int(os.environ.get("VITRINA_FOTOS", "0"))   # 0 = todas las fotos de la carpeta
+CACHE_S = 20 * 60   # el Drive se actualiza cada noche: se relee con frecuencia
 _cache = {}
 
 
@@ -42,43 +43,51 @@ def url_foto(file_id):
     return f"https://lh3.googleusercontent.com/d/{file_id}=w900"
 
 
-def elegir(fotos, n, semilla):
-    rnd = random.Random(semilla)
-    return rnd.sample(fotos, min(n, len(fotos)))
+def elegir(fotos, n):
+    """Todas las fotos (o las primeras n), en el orden de la carpeta, sin repetir."""
+    vistos, unicas = set(), []
+    for fid, nombre in fotos:
+        if fid not in vistos:
+            vistos.add(fid)
+            unicas.append((fid, nombre))
+    return unicas if not n else unicas[:n]
+
+
+def _enviar_foto(tel, i, fid):
+    for _ in range(2):
+        st, r = logichat.request("POST", f"/cliente/meta/send/{tel}",
+                                 {"to": tel, "mediaUrl": url_foto(fid), "mediaType": "image", "text": f"Diseño {i}"})
+        if st == 200 and isinstance(r, dict) and r.get("ok", True) and not r.get("windowClosed"):
+            return True
+        time.sleep(2)
+    return False
 
 
 def enviar_vitrina(tel, folder_ids, producto, talla):
-    """Envía las fotos numeradas y el mensaje de cierre. Devuelve la lista enviada [(n, file_id, nombre)]."""
-    fotos = [f for fid in folder_ids for f in fotos_carpeta(fid)]
+    """Envía TODAS las fotos numeradas de la(s) carpeta(s) y el mensaje de cierre.
+    Devuelve la lista enviada [(n, file_id, nombre)]; la numeración queda fija para ese chat."""
+    fotos = elegir([f for fid in folder_ids for f in fotos_carpeta(fid)], N_FOTOS)
     if not fotos:
         return []
-    elegidas = elegir(fotos, N_FOTOS, f"{tel}-{int(time.time() // 86400)}")
-    enviadas = []
-    for i, (fid, nombre) in enumerate(elegidas, 1):
-        st, r = logichat.request("POST", f"/cliente/meta/send/{tel}",
-                                 {"to": tel, "mediaUrl": url_foto(fid), "mediaType": "image",
-                                  "text": f"Diseño {i}"})
-        if st == 200 and isinstance(r, dict) and r.get("ok", True):
-            enviadas.append((i, fid, nombre))
-        time.sleep(1)
+    talla_txt = f" en talla {talla}" if talla else ""
+    logichat.request("POST", f"/cliente/meta/send/{tel}", {"to": tel, "text": (
+        f"¡Claro! 📸 Te mando todos los diseños de {producto}{talla_txt} que tenemos hoy. Van numerados 👇")})
+    numeradas = [(i, fid, nombre) for i, (fid, nombre) in enumerate(fotos, 1)]
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        ok = list(ex.map(lambda x: _enviar_foto(tel, x[0], x[1]), numeradas))
+    enviadas = [x for x, bien in zip(numeradas, ok) if bien]
     if enviadas:
-        talla_txt = f" en talla {talla}" if talla else ""
         logichat.request("POST", f"/cliente/meta/send/{tel}", {"to": tel, "text": (
-            f"Te dejo algunos de nuestros {producto}{talla_txt} por aquí 👆 "
-            "¿Cuáles te gustan? Respóndeme con los números (por ejemplo: 1, 3 y 5) "
-            "o mándame captura de los que veas en el catálogo completo 📸")})
+            "¿Cuáles te gustan? 😊\n\nRespóndeme con los números, por ejemplo: 3, 15 y 22\n\n"
+            "Y te digo el total con envío gratis 🚚")})
     return enviadas
 
 
-RE_NUMEROS = re.compile(r"(?:dise[ñn]o|la|el|n[uú]mero|#)?\s*\b([1-9])\b")
-
-
 def numeros_elegidos(texto, maximo):
-    """«quiero la 1, 3 y 5» → {1, 3, 5}. Solo números de diseños enviados."""
+    """«quiero la 3, 15 y 22» → {3, 15, 22}. Solo números de diseños enviados; ignora tallas, precios y teléfonos."""
     t = texto.lower()
-    if not re.search(r"\d", t) or re.search(r"\d{2,}", t):
-        return set()
-    return {int(n) for n in RE_NUMEROS.findall(t) if 1 <= int(n) <= maximo}
+    t = re.sub(r"talla\s*\d+|jean\s*\d+|\$\s*[\d.]+|\d{4,}|\d+\s*(mil|k)\b", " ", t)
+    return {int(n) for n in re.findall(r"\b(\d{1,3})\b", t) if 1 <= int(n) <= maximo}
 
 
 RE_PIDE_FOTOS = re.compile(
@@ -98,11 +107,16 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
         return None
     ult = cliente[-1]
     texto = (ult.get("text") or ult.get("transcription") or "")
-    if not RE_PIDE_FOTOS.search(texto) or estado.get("vit:" + tel, 0) >= (ult.get("ts") or 0):
+    ts_ult = ult.get("ts") or 0
+    ya = estado.get("vit:" + tel, 0)
+    pide_ahora = bool(RE_PIDE_FOTOS.search(texto)) and ts_ult > ya
+    pendiente = estado.get("vitpend:" + tel, 0) > ya
+    if not (pide_ahora or pendiente):
         return None
-    if ahora - (ult.get("ts") or 0) / 1000 > 3600:
+    if ahora - max(ts_ult, estado.get("vitpend:" + tel, 0)) / 1000 > 3 * 3600:
         return None
-    if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < 1800 for m in msgs):
+    if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < 1800
+           and not re.match(r"Diseño \d+$", m.get("text") or "") for m in msgs):
         return None
     producto, talla = "", ""
     for m in msgs:
@@ -116,8 +130,10 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
         producto = "pantalonetas" if "pantalonet" in todo else "camisetas" if "camiset" in todo else ""
     if not producto:
         return None
-    if talla:
-        carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t == talla]
-    else:
-        carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t]
-    return carpetas, producto, talla, ult.get("ts") or 0
+    if not talla:
+        # Sin talla serían cientos de fotos: se espera a que el bot pregunte y el cliente la diga.
+        if pide_ahora:
+            estado["vitpend:" + tel] = ts_ult
+        return None
+    carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t == talla]
+    return carpetas, producto, talla, max(ts_ult, estado.get("vitpend:" + tel, 0))
