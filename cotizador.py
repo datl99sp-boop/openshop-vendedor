@@ -67,8 +67,9 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     unidad = promos.MAYOR[producto]
     otro = promos.OTRO[producto]
     lineas = [f"¡Excelente! 🔥 Con {n} {varios} ya entras a precio por mayor: {pesos(unidad)} c/u → {pesos(total)}.",
-              f"Puedes combinar diseños y tallas, y sumar {otro} también a precio por mayor "
-              f"({pesos(promos.MAYOR[otro])} c/u). Es una muy buena inversión si quieres arrancar a revender 💼",
+              f"Puedes combinar diseños y tallas. Y si mezclas con {otro} (mínimo 8 prendas entre las dos), "
+              f"las {otro} te quedan a {pesos(promos.MAYOR[otro])} c/u. Es una muy buena inversión para emprender "
+              "o para surtir a toda la familia ahorrando 💼",
               "Mándame cuántas quieres de cada talla (por ejemplo: 3 M, 3 L, 2 XL) para dejar tu pedido listo."]
     if not tiene_direccion:
         lineas.append("Y pásame: Nombre completo, Cédula, Teléfono, Dirección (con barrio) y Ciudad, "

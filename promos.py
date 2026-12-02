@@ -11,7 +11,8 @@ PRECIOS = {
 }
 NOMBRES_COMBO = {1: "Individual", 2: "Dúo", 3: "Trío ⭐ Mejor opción", 4: "Pack Ahorro",
                  5: "Pack Súper Ahorro", 6: "Pack Máximo Ahorro"}
-MAYOR_DESDE = 7                       # más de 6 prendas en total = precio por mayor
+MAYOR_DESDE = 7                       # un solo producto: desde 7 prendas = precio por mayor
+MAYOR_MIXTO_DESDE = 8                 # camisetas + pantalonetas mezcladas: desde 8 prendas
 MAYOR = {"camisetas": 45000, "pantalonetas": 38000}
 OTRO = {"camisetas": "pantalonetas", "pantalonetas": "camisetas"}
 
@@ -39,9 +40,11 @@ def precio_mixto(n_cam, n_pan):
 
 def precio_total(n_cam, n_pan):
     """Total de cualquier pedido: combos al detal hasta 6 prendas, precio por mayor desde 7."""
-    if n_cam + n_pan >= MAYOR_DESDE:
+    total = n_cam + n_pan
+    minimo = MAYOR_MIXTO_DESDE if (n_cam and n_pan) else MAYOR_DESDE
+    if total >= minimo:
         return n_cam * MAYOR["camisetas"] + n_pan * MAYOR["pantalonetas"]
-    return precio_mixto(n_cam, n_pan)
+    return precio_mixto(n_cam, n_pan)  # None si es mezclado de 7 (ni detal ni mayor)
 
 
 def oferta_cruzada(producto, n):
