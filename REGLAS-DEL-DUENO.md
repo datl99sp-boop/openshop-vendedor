@@ -22,7 +22,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Primer mensaje: catálogo + promo + pregunta de talla, con espacios entre bloques.
 - Catálogo del producto que pidió el CLIENTE (sus palabras o el anuncio), nunca guiarse por nuestras promociones; si no está claro, preguntar.
 - Respuesta corta a una promoción («¿cuáles son?», «sí», «dale») = enviar el catálogo de inmediato.
-- Fotos: si pide fotos o el link no abre, preguntar talla; el sistema envía TODAS las fotos de su talla desde el Drive del día, numeradas. El bot nunca escribe listas «Diseño 1, 2…», nunca dice «ya tengo tus fotos» si no las hay, nunca pide hashtags.
+- Fotos: SEGUNDA OPCIÓN. El bot nunca ofrece fotos por su cuenta (lo normal: catálogo + captura). Solo si pide fotos o el link no abre, preguntar talla; el sistema envía TODAS las fotos de su talla desde el Drive del día, numeradas. El bot nunca escribe listas «Diseño 1, 2…», nunca dice «ya tengo tus fotos» si no las hay, nunca pide hashtags.
 - Mensajes enredados («Man de mefoto») se interpretan por intención.
 - Si el cliente ya eligió («me gustaron estas», fotos, «la verde y la azul») y luego da la talla, NUNCA se reenvía el catálogo: se confirma la selección y se cotiza.
 - Calidad «1.1», «AAA», «réplica», «¿originales?»: es pregunta de calidad → «tipo original», importado del Perú, algodón peruano 220 g, marquillas tejidas, detalles, garantía y cambio de talla. Nunca afirmar marca auténtica. Nunca tomar «1.1» como número de diseño.
@@ -32,6 +32,9 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Cada mensaje termina con una pregunta o un paso hacia la compra.
 - Cierre: Nombre, Cédula, Teléfono, Dirección (con barrio), Ciudad + medio de pago → resumen «Tu pedido quedó registrado».
 - Tono humano colombiano, cálido, sin presionar; ángulos: ahorro, cero riesgo, calidad, temporada, regalo, emprender.
+
+## Chats no leídos
+- Logichat marca un chat como leído cuando se abre por la API y no permite desmarcarlo. Por eso: el CRM no abre chats con mensajes sin leer, y si el cotizador o la vitrina abren uno, le ponen la etiqueta «👀 Por revisar» para que el asesor lo revise y la quite.
 
 ## Automatizaciones (GitHub Actions, cada minuto)
 - Cotizador: N fotos después del catálogo = N prendas → total con combo, oferta cruzada, datos y pagos.

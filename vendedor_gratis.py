@@ -178,7 +178,8 @@ def ronda(args, estado):
         candidatos = sorted(
             (c for c in convs
              if (c.get("lastTs") or 0) > max(estado.get(c["from"], 0), ahora - args.horas * 3600e3)
-             and ahora - (c.get("lastTs") or 0) > args.silencio * 60e3),
+             and ahora - (c.get("lastTs") or 0) > args.silencio * 60e3
+             and not c.get("unread")),   # abrirlo le quitaría el «no leído» al asesor
             key=lambda c: c.get("lastTs") or 0, reverse=True)[: args.max]
     os.makedirs(INFORMES, exist_ok=True)
     salida = os.path.join(INFORMES, f"gratis-{datetime.now():%Y-%m-%d}.jsonl")
@@ -233,6 +234,26 @@ def aplicar_sin_nota(tel, cambios):
     return logichat.request("PATCH", f"/api/contacts/{tel}", campos)[0]
 
 
+_ETIQUETA_REVISAR = {}
+
+
+def marcar_por_revisar(tel, contacto):
+    """Logichat marca el chat como leído al abrirlo por la API y no permite desmarcarlo:
+    se le pone la etiqueta «👀 Por revisar» para que el asesor lo encuentre y la quite al revisarlo."""
+    if not _ETIQUETA_REVISAR:
+        _, labels = logichat.request("GET", "/api/labels")
+        lab = next((l for l in (labels or []) if "Por revisar" in l.get("name", "")), None)
+        if not lab:
+            return
+        _ETIQUETA_REVISAR.update(lab)
+    labs = list(contacto.get("labels") or [])
+    if _ETIQUETA_REVISAR["id"] in labs:
+        return
+    labs.append(_ETIQUETA_REVISAR["id"])
+    logichat.request("PATCH", f"/api/contacts/{tel}", {"labels": labs, "updatedAt": int(time.time() * 1000)})
+    contacto["labels"] = labs
+
+
 def ronda_cotizar(args, estado):
     """Cada minuto: cotiza a los clientes que acaban de mandar fotos y nadie les ha respondido el precio."""
     _, convs = logichat.request("GET", "/cliente/meta/conversations")
@@ -277,6 +298,8 @@ def ronda_cotizar(args, estado):
         if st != 200 or not isinstance(msgs, list):
             continue
         contacto = {**conv, **crm.get(tel, {})}
+        if conv.get("unread") and args.modo == "sombra":
+            marcar_por_revisar(tel, contacto)
         pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
         if pedido_fotos:
             carpetas, prod, talla, ts_ped = pedido_fotos
