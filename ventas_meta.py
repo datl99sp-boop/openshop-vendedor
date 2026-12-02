@@ -4,10 +4,42 @@ Cuando un chat llega a una etapa de venta confirmada (por defecto Despacho, Paga
 Liquidado) y tiene valor del negocio, se llama una sola vez a /cliente/meta/conversations/{tel}/mark-sale.
 Así Meta aprende qué anuncios traen compradores (objetivo «Maximizar compras mediante mensajes»).
 """
+import json
 import os
 import time
+import urllib.error
+import urllib.request
 
 import logichat
+
+# Envío directo a Meta (API de Conversiones para mensajería), sin depender de Logichat.
+DATASET_ID = os.environ.get("META_DATASET_ID", "3822092381300747")      # pixel «compra»
+WABA_ID = os.environ.get("META_WABA_ID", "1288442420144697")            # WhatsApp Business Account de VENTAS
+CAPI_TOKEN = os.environ.get("META_CAPI_TOKEN", "")
+GRAPH = "https://graph.facebook.com/v21.0"
+
+
+def enviar_compra_directa(tel, ctwa, valor):
+    """Evento Purchase a Meta con el clic del anuncio (ctwa_clid). Devuelve (ok, detalle)."""
+    evento = {
+        "event_name": "Purchase",
+        "event_time": int(time.time()),
+        "event_id": f"openshop-venta-{tel}",            # evita duplicados si se envía dos veces
+        "action_source": "business_messaging",
+        "messaging_channel": "whatsapp",
+        "user_data": {"whatsapp_business_account_id": WABA_ID, "ctwa_clid": ctwa.get("ctwaClid", "")},
+        "custom_data": {"currency": "COP", "value": valor},
+    }
+    cuerpo = json.dumps({"data": [evento], "access_token": CAPI_TOKEN}).encode()
+    req = urllib.request.Request(f"{GRAPH}/{DATASET_ID}/events", data=cuerpo, method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            resp = json.loads(r.read().decode())
+            return resp.get("events_received") == 1, resp
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode()[:300]
+        return False, detalle.replace(CAPI_TOKEN, "***") if CAPI_TOKEN else detalle
 
 ETAPAS_VENTA = {e.strip() for e in os.environ.get(
     "VENTA_ETAPAS", "Despacho,Pagado,Transito,Entregado,Liquidado").split(",")}
@@ -37,9 +69,14 @@ def revisar(convs, crm, estado, enviar=True, log=print):
         if not enviar:
             log(f"ventas Meta (prueba): reportaría venta de ${valor:,}")
             continue
-        st, r = logichat.request("POST", f"/cliente/meta/conversations/{tel}/mark-sale",
-                                 {"value": valor, "currency": "COP"})
-        ok = st == 200 and isinstance(r, dict) and r.get("ok")
+        ctwa = crm.get(tel, {}).get("ctwaData") or c.get("ctwaData") or {}
+        if CAPI_TOKEN and ctwa.get("ctwaClid"):
+            ok, r = enviar_compra_directa(tel, ctwa, valor)
+            st = 200 if ok else 400
+        else:
+            st, r = logichat.request("POST", f"/cliente/meta/conversations/{tel}/mark-sale",
+                                     {"value": valor, "currency": "COP"})
+            ok = st == 200 and isinstance(r, dict) and r.get("ok")
         if not ok and "Pixel" in str(r):
             # Falta configurar el Pixel en Logichat: se reintenta sin gastar intentos cuando lo configuren.
             if not estado.get("venta:falta_pixel"):
