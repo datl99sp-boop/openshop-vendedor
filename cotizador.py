@@ -10,6 +10,7 @@ import re
 import time
 
 import logichat
+import promos
 
 ESPERA_FOTOS_S = 60          # el cliente terminó de mandar fotos
 MAX_ANTIGUEDAD_S = 6 * 3600  # no revivir chats viejos (eso lo hacen los seguimientos)
@@ -30,17 +31,23 @@ def saliente(m):
 
 def armar_mensaje(producto, talla, n, total, tiene_direccion):
     uno, varios = NOMBRES[producto]
-    prendas = f"{n} {varios if n > 1 else uno}" + (f" talla {talla}" if talla else "")
+    combo = promos.NOMBRES_COMBO.get(n, "")
+    talla_txt = f" talla {talla}" if talla else ""
     lineas = []
     if n == 1:
-        lineas.append(f"¡Buena elección! 🔥 Tu {uno}{' talla ' + talla if talla else ''} te queda en {pesos(total)}, "
+        lineas.append(f"¡Buena elección! 🔥 Tu {uno}{talla_txt} te queda en {pesos(total)}, "
                       "con envío gratis a toda Colombia y pagas al recibir.")
-        lineas.append(f"Dato: llevando 3 te quedan en {pesos(round(COMBO3[producto] / 3))} c/u 😉")
+        lineas.append(f"Dato: con el Trío ⭐ te quedan en {pesos(round(COMBO3[producto] / 3))} c/u 😉")
     else:
-        lineas.append(f"¡Buena elección! 🔥 Tus {prendas} te quedan en {pesos(total)} "
-                      f"({pesos(round(total / n))} c/u), con envío gratis a toda Colombia y pagas al recibir.")
+        lineas.append(f"¡Buena elección! 🔥 Tus {n} {varios}{talla_txt} quedan en el combo {combo}: "
+                      f"{pesos(total)} ({pesos(round(total / n))} c/u), con envío gratis a toda Colombia y pagas al recibir.")
         if n == 2:
-            lineas.append(f"Por solo {pesos(COMBO3[producto] - total)} más te llevas la tercera 😉")
+            lineas.append(f"Por solo {pesos(COMBO3[producto] - total)} más te llevas la tercera y pasas al Trío ⭐ 😉")
+    cruzada = promos.oferta_cruzada(producto, n)
+    if cruzada and n >= 3:
+        otro, valor = cruzada
+        lineas.append(f"🎁 Y por tu compra, puedes sumar una {promos.OTRO[producto][:-1]} por solo {pesos(valor)} "
+                      f"(precio especial de combo). ¿Te la agrego?")
     if tiene_direccion:
         lineas.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
     else:

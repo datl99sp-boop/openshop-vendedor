@@ -1,0 +1,53 @@
+"""Precios, nombres de combos y promoción mixta camisetas + pantalonetas de OpenShop.
+
+Regla mixta (autorizada por OpenShop): el producto principal (el que lleva más unidades) se cobra con su combo,
+y cada prenda del otro producto vale lo que costaría la siguiente unidad en SU propia tabla.
+Ej.: 3 camisetas ($189.900) + 1 pantaloneta = valor de la 4.ª pantaloneta ($199.900 - $159.900 = $40.000) → $229.900.
+Máximo 6 prendas en total; más de eso es cotización especial.
+"""
+PRECIOS = {
+    "camisetas": {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900},
+    "pantalonetas": {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900},
+}
+NOMBRES_COMBO = {1: "Individual", 2: "Dúo", 3: "Trío ⭐ Mejor opción", 4: "Pack Ahorro",
+                 5: "Pack Súper Ahorro", 6: "Pack Máximo Ahorro"}
+OTRO = {"camisetas": "pantalonetas", "pantalonetas": "camisetas"}
+
+
+def marginal(producto, posicion):
+    """Lo que cuesta la unidad número `posicion` en la tabla de `producto`."""
+    t = PRECIOS[producto]
+    return t[posicion] - t.get(posicion - 1, 0)
+
+
+def precio_mixto(n_cam, n_pan):
+    """Total para n camisetas + n pantalonetas (máx. 6 en total). Devuelve None si no aplica."""
+    if n_cam + n_pan > 6 or n_cam + n_pan < 1:
+        return None
+    if not n_pan:
+        return PRECIOS["camisetas"][n_cam]
+    if not n_cam:
+        return PRECIOS["pantalonetas"][n_pan]
+    opciones = []
+    for base, nb, otro, no in (("camisetas", n_cam, "pantalonetas", n_pan), ("pantalonetas", n_pan, "camisetas", n_cam)):
+        if nb >= no:
+            opciones.append(PRECIOS[base][nb] + sum(marginal(otro, nb + k) for k in range(1, no + 1)))
+    return min(opciones)
+
+
+def oferta_cruzada(producto, n):
+    """Precio de sumar 1 prenda del otro producto a un pedido de n prendas de `producto`."""
+    if n >= 6:
+        return None
+    return OTRO[producto], marginal(OTRO[producto], n + 1)
+
+
+def pesos(v):
+    return "$" + f"{v:,}".replace(",", ".")
+
+
+if __name__ == "__main__":
+    for c in range(0, 7):
+        for p in range(0, 7 - c):
+            if c and p:
+                print(f"{c} camiseta(s) + {p} pantaloneta(s) = {pesos(precio_mixto(c, p))}")
