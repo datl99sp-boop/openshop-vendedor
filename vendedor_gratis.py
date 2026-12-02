@@ -26,6 +26,7 @@ import cotizador
 import promos
 import despacho
 import vitrina
+import ventas_meta
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -241,10 +242,15 @@ def ronda_cotizar(args, estado):
     convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA
                                         and not estado.get("desp:" + c["from"]) for c in convs_ok)
-    if not candidatos and not pend_desp:
+    pend_venta = any((c.get("stageName") or "") in ventas_meta.ETAPAS_VENTA
+                     and not estado.get("venta:" + c["from"]) for c in convs_ok)
+    if not candidatos and not pend_desp and not pend_venta:
         return
     _, data = logichat.request("GET", "/cliente/data")
     crm = data.get("crm_contacts", {}) if isinstance(data, dict) else {}
+    if pend_venta:
+        ventas_meta.revisar(convs_ok, crm, estado, enviar=args.cotizar,
+                            log=lambda t: print(f"{datetime.now():%H:%M:%S} 📈 {t}"))
     if pend_desp:
         despacho.revisar(convs_ok, crm, estado, enviar=args.cotizar,
                          log=lambda t: print(f"{datetime.now():%H:%M:%S} 📦 {t if not SILENCIOSO or 'prueba' not in t else 'prueba'}"))
