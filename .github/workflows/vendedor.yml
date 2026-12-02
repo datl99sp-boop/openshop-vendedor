@@ -30,6 +30,10 @@ jobs:
           path: estado
           key: estado-${{ github.run_id }}
           restore-keys: estado-
+      - name: Recuperar chats fríos (plantilla, una sola vez, de 9 a 11 a. m.)
+        env:
+          LOGICHAT_LICENSE_KEY: ${{ secrets.LOGICHAT_LICENSE_KEY }}
+        run: python reenganche.py --enviar --si-hora=9-11 | tail -3
       - name: Revisar chats y actualizar CRM
         env:
           LOGICHAT_LICENSE_KEY: ${{ secrets.LOGICHAT_LICENSE_KEY }}

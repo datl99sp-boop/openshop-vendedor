@@ -49,6 +49,17 @@ def publico():
 
 
 def main():
+    franja = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--si-hora=")), "")
+    if franja:
+        desde, hasta = (int(x) for x in franja.split("-"))
+        hora = time.gmtime(time.time() - 5 * 3600).tm_hour   # hora de Colombia (UTC-5)
+        if not (desde <= hora < hasta):
+            print(f"Fuera de la franja {franja} h (son las {hora} h en Colombia): no se envía.")
+            return
+        marca = os.path.join(os.path.dirname(ENVIADOS), "reenganche-hecho.txt")
+        if os.path.exists(marca):
+            print("El reenganche ya se hizo; no se repite.")
+            return
     lista, enviados = publico()
     print(f"Recibirían la plantilla: {len(lista)} chats")
     if "--enviar" not in sys.argv:
@@ -57,7 +68,8 @@ def main():
     tpls = t if isinstance(t, list) else (t.get("data") or t.get("templates") or [])
     estado = next((x.get("status") for x in tpls if x.get("name") == PLANTILLA), None)
     if estado != "APPROVED":
-        sys.exit(f"La plantilla {PLANTILLA} no está aprobada todavía (estado: {estado}).")
+        print(f"La plantilla {PLANTILLA} no está aprobada todavía (estado: {estado}).")
+        return
     ok = fallo = 0
     os.makedirs(os.path.dirname(ENVIADOS), exist_ok=True)
     for tel in lista:
@@ -69,6 +81,8 @@ def main():
         json.dump(enviados, open(ENVIADOS, "w"))
         time.sleep(1)
     print(f"Enviadas: {ok} · fallidas: {fallo}")
+    if franja and ok:
+        open(os.path.join(os.path.dirname(ENVIADOS), "reenganche-hecho.txt"), "w").write(str(int(time.time())))
 
 
 if __name__ == "__main__":
