@@ -64,6 +64,7 @@ RE_COMPROBANTE = re.compile(r"comprobante|ya (pagu|transfer|consign)|ya te (pagu
 RE_PERDIDO = re.compile(r"no me interesa|ya no (quiero|lo quiero|las quiero)|no gracias|ya compr[eé] en otro", re.I)
 RE_INTERES = re.compile(r"cat[aá]logo|precio|cu[aá]nto|valen|tallas?|dise[ñn]os|quiero|me interesa|env[ií]o", re.I)
 RE_LISTO_BOT = re.compile(r"qued[oó] registrad[ao]|revisar disponibilidad en bodega|pasamos a bodega", re.I)
+RE_COTIZADO = re.compile(r"(te queda|te quedan|quedan en el combo|te salen)[^\n]{0,60}\$\s?\d", re.I)
 RE_CEDULA = re.compile(r"\b(c\.?\s?c\.?|c[eé]dula|cc)\s*[:#]?\s*([\d.]{6,13})|\b(\d{1,3}\.\d{3}\.\d{3})\b", re.I)
 
 
@@ -120,12 +121,13 @@ def analizar(contacto, mensajes):
     pago = next((n for n, r in RE_PAGO if r.search(todo_cliente)), "")
     comprobante = bool(RE_COMPROBANTE.search(todo_cliente))
     bot_listo = any(m.get("fromAI") and RE_LISTO_BOT.search(m.get("text") or "") for m in despues)
+    cotizado = any((m.get("fromAI") or m.get("fromMe")) and RE_COTIZADO.search(m.get("text") or "") for m in despues)
 
     if RE_PERDIDO.search(" ".join(textos_cliente[-3:])):
         etapa = "Perdido"
     elif comprobante or bot_listo and cantidad or (cantidad and direccion and pago):
         etapa = "GestionarPedido"
-    elif cantidad:
+    elif cantidad or cotizado:
         etapa = "Pedido"
     elif i_catalogo >= 0 or RE_INTERES.search(todo_cliente + " " + titular):
         etapa = "Lead"
@@ -235,10 +237,25 @@ def ronda_cotizar(args, estado):
     """Cada minuto: cotiza a los clientes que acaban de mandar fotos y nadie les ha respondido el precio."""
     _, convs = logichat.request("GET", "/cliente/meta/conversations")
     ahora = time.time()
-    candidatos = [c for c in (convs if isinstance(convs, list) else [])
-                  if c.get("from") and not c.get("closed")
-                  and ahora - (c.get("lastTs") or 0) / 1000 < cotizador.MAX_ANTIGUEDAD_S
-                  and (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)]
+    activos = [c for c in (convs if isinstance(convs, list) else [])
+               if c.get("from") and not c.get("closed")
+               and ahora - (c.get("lastTs") or 0) / 1000 < cotizador.MAX_ANTIGUEDAD_S]
+    candidatos = [c for c in activos if (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)]
+    # Una foto sola no actualiza la hora del chat en Logichat: los chats "calientes" (catálogo enviado,
+    # sin pedido aún) se revisan igual cada 3 minutos durante 3 horas.
+    vistos = {c["from"] for c in candidatos}
+    sondeos = 0
+    for c in sorted(activos, key=lambda c: estado.get("poll:" + c["from"], 0)):
+        if sondeos >= 30:   # tope por minuto para no saturar la API de Logichat
+            break
+        if c["from"] in vistos or (c.get("stageName") or "") not in ("Lead", "Pedido", ""):
+            continue
+        if ahora - (c.get("lastTs") or 0) / 1000 > 3 * 3600:
+            continue
+        if ahora - estado.get("poll:" + c["from"], 0) >= 180:
+            estado["poll:" + c["from"]] = ahora
+            candidatos.append(c)
+            sondeos += 1
     convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA
                                         and not estado.get("desp:" + c["from"]) for c in convs_ok)

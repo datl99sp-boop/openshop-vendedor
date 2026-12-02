@@ -3,3 +3,9 @@ informes/
 __pycache__/
 *.pyc
 .venv/
+
+# datos de clientes: nunca al repositorio público
+calientes*.json
+*.jsonl
+hoy*.json
+muestra*.json
