@@ -1,9 +1,10 @@
 """Precios, nombres de combos y promoción mixta camisetas + pantalonetas de OpenShop.
 
-Regla mixta (autorizada por OpenShop): el producto principal (el que lleva más unidades) se cobra con su combo,
-y cada prenda del otro producto vale lo que costaría la siguiente unidad en SU propia tabla.
-Ej.: 3 camisetas ($189.900) + 1 pantaloneta = valor de la 4.ª pantaloneta ($199.900 - $159.900 = $40.000) → $229.900.
-Máximo 6 prendas en total; más de eso es cotización especial.
+Regla mixta (definida por el dueño): la colección con más prendas paga su combo, y cada prenda de la otra
+colección se cobra al PRECIO UNITARIO del paquete que completa en su propia tabla.
+Ej.: 3 pantalonetas ($159.900) + 1 camiseta → la camiseta va al precio unitario del paquete de 4 camisetas
+($229.900 / 4 = $57.475) → $217.375. 4 camisetas + 1 pantaloneta → pantaloneta al unitario del paquete de 5
+($239.900 / 5 = $47.980). Máximo 6 prendas en total al detal.
 """
 PRECIOS = {
     "camisetas": {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900},
@@ -17,10 +18,14 @@ MAYOR = {"camisetas": 45000, "pantalonetas": 38000}
 OTRO = {"camisetas": "pantalonetas", "pantalonetas": "camisetas"}
 
 
+def unitario(producto, paquete):
+    """Precio por unidad del paquete de `paquete` prendas en la tabla de `producto`."""
+    return round(PRECIOS[producto][paquete] / paquete)
+
+
 def marginal(producto, posicion):
-    """Lo que cuesta la unidad número `posicion` en la tabla de `producto`."""
-    t = PRECIOS[producto]
-    return t[posicion] - t.get(posicion - 1, 0)
+    """Precio de la prenda adicional número `posicion` (= unitario del paquete de ese tamaño)."""
+    return unitario(producto, posicion)
 
 
 def precio_mixto(n_cam, n_pan):
