@@ -242,8 +242,8 @@ def ronda_cotizar(args, estado):
     convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA
                                         and not estado.get("desp:" + c["from"]) for c in convs_ok)
-    pend_venta = any((c.get("stageName") or "") in ventas_meta.ETAPAS_VENTA
-                     and not estado.get("venta:" + c["from"]) for c in convs_ok)
+    pend_venta = any((c.get("stageName") or "") in ventas_meta.ETAPAS_VENTA and c.get("ctwaData")
+                     and estado.get("venta:" + c["from"]) != "ok" for c in convs_ok)
     if not candidatos and not pend_desp and not pend_venta:
         return
     _, data = logichat.request("GET", "/cliente/data")
