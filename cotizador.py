@@ -59,7 +59,7 @@ def armar_mensaje(producto, talla, n, total, tiene_direccion):
                       "1️⃣ Al recibir (contraentrega)\n"
                       f"2️⃣ Transferencia: 5 % de descuento, te queda en {pesos(round(total * 0.95))}\n"
                       "3️⃣ Addi  4️⃣ Sistecrédito  5️⃣ Link de pago")
-    return "\n".join(lineas)
+    return "\n\n".join(lineas)
 
 
 def mensaje_mayor(producto, talla, n, total, tiene_direccion):
@@ -74,7 +74,7 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     if not tiene_direccion:
         lineas.append("Y pásame: Nombre completo, Cédula, Teléfono, Dirección (con barrio) y Ciudad, "
                       "y te confirmo el envío y la forma de pago 🙌")
-    return "\n".join(lineas)
+    return "\n\n".join(lineas)
 
 
 def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, re_direccion, ahora=None):
