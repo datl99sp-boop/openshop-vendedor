@@ -15,19 +15,28 @@ import logichat
 # Envío directo a Meta (API de Conversiones para mensajería), sin depender de Logichat.
 DATASET_ID = os.environ.get("META_DATASET_ID", "3822092381300747")      # pixel «compra»
 WABA_ID = os.environ.get("META_WABA_ID", "1288442420144697")            # WhatsApp Business Account de VENTAS
+PAGE_ID = os.environ.get("META_PAGE_ID", "1357797937422720")            # página OPEN SHOP (vinculada al pixel)
 CAPI_TOKEN = os.environ.get("META_CAPI_TOKEN", "")
 GRAPH = "https://graph.facebook.com/v21.0"
 
 
 def enviar_compra_directa(tel, ctwa, valor):
-    """Evento Purchase a Meta con el clic del anuncio (ctwa_clid). Devuelve (ok, detalle)."""
+    """Evento Purchase a Meta con el clic del anuncio (ctwa_clid). Prueba con la cuenta de WhatsApp
+    y, si el pixel no la tiene vinculada, con la página de Facebook vinculada."""
+    ok, detalle = _enviar(tel, ctwa, valor, {"whatsapp_business_account_id": WABA_ID})
+    if not ok and "2804132" in str(detalle):
+        ok, detalle = _enviar(tel, ctwa, valor, {"page_id": PAGE_ID})
+    return ok, detalle
+
+
+def _enviar(tel, ctwa, valor, cuenta):
     evento = {
         "event_name": "Purchase",
         "event_time": int(time.time()),
         "event_id": f"openshop-venta-{tel}",            # evita duplicados si se envía dos veces
         "action_source": "business_messaging",
         "messaging_channel": "whatsapp",
-        "user_data": {"whatsapp_business_account_id": WABA_ID, "ctwa_clid": ctwa.get("ctwaClid", "")},
+        "user_data": {**cuenta, "ctwa_clid": ctwa.get("ctwaClid", "")},
         "custom_data": {"currency": "COP", "value": valor},
     }
     cuerpo = json.dumps({"data": [evento], "access_token": CAPI_TOKEN}).encode()
@@ -68,7 +77,7 @@ def revisar(convs, crm, estado, enviar=True, log=print):
         valor = contacto.get("dealValue") or 0
         if not valor:
             continue                      # se reporta apenas el pedido tenga valor
-        if str(estado.get("venta:" + tel, "")).startswith("error") and estado.get("venta_int2:" + tel, 0) >= 3:
+        if str(estado.get("venta:" + tel, "")).startswith("error") and estado.get("venta_int3:" + tel, 0) >= 3:
             continue
         if not enviar:
             log(f"ventas Meta (prueba): reportaría venta de ${valor:,}")
@@ -89,5 +98,5 @@ def revisar(convs, crm, estado, enviar=True, log=print):
             return
         estado.pop("venta:falta_pixel", None)
         estado["venta:" + tel] = "ok" if ok else f"error {st}"
-        estado["venta_int2:" + tel] = estado.get("venta_int2:" + tel, 0) + 1
+        estado["venta_int3:" + tel] = estado.get("venta_int3:" + tel, 0) + 1
         log(f"ventas Meta: venta de ${valor:,} {'reportada ✅' if ok else 'NO reportada: ' + str(r)[:400]}")
