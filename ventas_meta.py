@@ -38,7 +38,11 @@ def enviar_compra_directa(tel, ctwa, valor):
             resp = json.loads(r.read().decode())
             return resp.get("events_received") == 1, resp
     except urllib.error.HTTPError as e:
-        detalle = e.read().decode()[:300]
+        try:
+            err = json.loads(e.read().decode()).get("error", {})
+            detalle = f"{err.get('error_subcode')} {err.get('error_user_title', '')}: {err.get('error_user_msg') or err.get('message')}"
+        except Exception:  # noqa: BLE001
+            detalle = f"HTTP {e.code}"
         return False, detalle.replace(CAPI_TOKEN, "***") if CAPI_TOKEN else detalle
 
 ETAPAS_VENTA = {e.strip() for e in os.environ.get(
@@ -64,7 +68,7 @@ def revisar(convs, crm, estado, enviar=True, log=print):
         valor = contacto.get("dealValue") or 0
         if not valor:
             continue                      # se reporta apenas el pedido tenga valor
-        if str(estado.get("venta:" + tel, "")).startswith("error") and estado.get("venta_int:" + tel, 0) >= 3:
+        if str(estado.get("venta:" + tel, "")).startswith("error") and estado.get("venta_int2:" + tel, 0) >= 3:
             continue
         if not enviar:
             log(f"ventas Meta (prueba): reportaría venta de ${valor:,}")
@@ -85,5 +89,5 @@ def revisar(convs, crm, estado, enviar=True, log=print):
             return
         estado.pop("venta:falta_pixel", None)
         estado["venta:" + tel] = "ok" if ok else f"error {st}"
-        estado["venta_int:" + tel] = estado.get("venta_int:" + tel, 0) + 1
-        log(f"ventas Meta: venta de ${valor:,} {'reportada ✅' if ok else 'NO reportada: ' + str(r)[:100]}")
+        estado["venta_int2:" + tel] = estado.get("venta_int2:" + tel, 0) + 1
+        log(f"ventas Meta: venta de ${valor:,} {'reportada ✅' if ok else 'NO reportada: ' + str(r)[:400]}")
