@@ -1,0 +1,5 @@
+estado/
+informes/
+__pycache__/
+*.pyc
+.venv/

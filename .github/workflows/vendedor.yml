@@ -1,0 +1,58 @@
+name: Vendedor OpenShop
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # cada 10 minutos (GitHub puede retrasarlo unos minutos)
+    - cron: "0 12 1 * *"     # día 1 de cada mes: mantener el repositorio activo
+  workflow_dispatch: {}       # botón "Run workflow" para ejecutarlo a mano
+
+concurrency:
+  group: vendedor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ronda:
+    if: github.event.schedule != '0 12 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Recuperar estado anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: estado
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+      - name: Revisar chats y actualizar CRM
+        env:
+          LOGICHAT_LICENSE_KEY: ${{ secrets.LOGICHAT_LICENSE_KEY }}
+          VENDEDOR_SILENCIOSO: "1"
+          TZ: America/Bogota
+        run: python vendedor_gratis.py --modo sombra --horas 24 --max 40 --silencio 10
+      - name: Guardar estado
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: estado
+          key: estado-${{ github.run_id }}
+
+  # GitHub apaga las tareas programadas de un repositorio sin actividad durante 60 días.
+  # Este paso hace un commit vacío el día 1 de cada mes para mantenerlo encendido.
+  mantener-activo:
+    if: github.event.schedule == '0 12 1 * *'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name "vendedor-bot"
+          git config user.email "vendedor-bot@users.noreply.github.com"
+          git commit --allow-empty -m "Mantener activo el vendedor"
+          git push

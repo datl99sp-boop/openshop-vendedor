@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Vendedor OpenShop — versión GRATIS (sin IA, $0).
+
+Lee cada chat con reglas fijas:
+  * reconoce qué catálogo de Drive envió el robot → producto y talla,
+  * cuenta las fotos que el cliente mandó después del catálogo (o usa la cantidad que escribió),
+  * cotiza con la tabla de precios vigente,
+  * detecta dirección, teléfono, medio de pago y comprobante,
+  * mueve la etapa (Conversaciones → Lead → Pedido → GestionarPedido), pone etiquetas,
+    asigna asesor cuando el pedido está listo y deja una nota para el asesor.
+No describe los diseños de las fotos (eso requiere IA). Nunca le escribe a un cliente.
+
+  python3 vendedor_gratis.py --horas 24 --max 30                 # modo prueba: solo informe
+  python3 vendedor_gratis.py --modo sombra --vigilar 120         # actualiza el CRM cada 2 min
+"""
+import argparse
+import json
+import os
+import re
+import time
+from datetime import datetime
+
+import logichat
+from crm import aplicar, decidir_cambios
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
+INFORMES = os.path.join(AQUI, "informes")
+# En servidores con registros públicos (GitHub Actions) no se imprimen nombres ni teléfonos.
+SILENCIOSO = os.environ.get("VENDEDOR_SILENCIOSO") == "1"
+
+CATALOGOS = {
+    "1176RBml-iZ8YWebqljY6ZEgiHbsrBlX8": ("camisetas", ""),
+    "1g1z4k37fLXJxi3HvHi-gk_B1wHfr57vg": ("camisetas", "M"),
+    "1S2S-zyLIFFT_CCmRWhdCmKeJHLcvEcuM": ("camisetas", "L"),
+    "1nbo0TxS901J_hhcUSfv1NsjFVk8Av76J": ("camisetas", "XL"),
+    "14Bu-8kSMfrr5_9bvDZ99x5Z6UE0LoW5U": ("camisetas", "XXL"),
+    "1NRKi64OJZX-moYbtIEI-VIxilm6RSSy2": ("pantalonetas", ""),
+    "1PaGWd3_ItyniA_hr38SDg1Z4hBUXUKiI": ("pantalonetas", "S"),
+    "1XYC4aJmNrKvqHePHqH6heakL_EgIWOE4": ("pantalonetas", "M"),
+    "1RuLYT9kfvxl6qjN9IrctYYvkxPacbSR4": ("pantalonetas", "L"),
+    "1V7KNOow3m529rQYY9G1aSBvGaoCkL5Qv": ("pantalonetas", "XL"),
+    "1PYwd59F71Nzxo0ng5ogP71eFBvmtVsas": ("pantalonetas", "XXL"),
+}
+PRECIOS = {
+    "camisetas": {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900},
+    "pantalonetas": {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900},
+}
+NUMEROS = {"una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
+           "ocho": 8, "nueve": 9, "diez": 10, "docena": 12, "media docena": 6}
+RE_DIRECCION = re.compile(r"\b(calle|cll|cl|carrera|cra|kr|kra|diagonal|dg|transversal|tv|avenida|av|"
+                          r"barrio|apto|apartamento|manzana|mz|torre|vereda)\b|#\s*\d", re.I)
+RE_TELEFONO = re.compile(r"\b3\d{9}\b")
+RE_PAGO = [("transferencia", re.compile(r"transfer|nequi|daviplata|bancolombia", re.I)),
+           ("contraentrega", re.compile(r"contra ?entrega|al recibir|cuando llegue|pago en casa", re.I)),
+           ("Addi", re.compile(r"\baddi\b", re.I)), ("Sistecrédito", re.compile(r"sistecr", re.I)),
+           ("link de pago", re.compile(r"link de pago", re.I))]
+RE_COMPROBANTE = re.compile(r"comprobante|ya (pagu|transfer|consign)|ya te (pagu|transfer)", re.I)
+RE_PERDIDO = re.compile(r"no me interesa|ya no (quiero|lo quiero|las quiero)|no gracias|ya compr[eé] en otro", re.I)
+RE_INTERES = re.compile(r"cat[aá]logo|precio|cu[aá]nto|valen|tallas?|dise[ñn]os|quiero|me interesa|env[ií]o", re.I)
+RE_LISTO_BOT = re.compile(r"qued[oó] registrada tu selecci[oó]n|revisar disponibilidad en bodega", re.I)
+
+
+def cantidad_escrita(texto):
+    """Cantidad solo si el cliente la dice claramente: '3 camisetas', 'quiero 4', 'dame las tres', 'media docena'."""
+    t = texto.lower()
+    num = r"(\d{1,2}|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|docena|media docena)"
+    patrones = [
+        rf"\b{num}\s+(camis\w*|pantal\w*|prendas?|unidades?|de esas|de estas)",
+        rf"\b(quiero|llevo|llevar[ií]a|dame|serian|ser[ií]an|son|las|me llevo|pido)\s+(las\s+)?{num}\b",
+    ]
+    if re.search(r"\bmedia docena\b", t):
+        return 6
+    if re.search(r"\bdocenas?\b", t):
+        return 12
+    for pat in patrones:
+        for m in re.finditer(pat, t):
+            v = next(g for g in m.groups() if g and re.fullmatch(num, g))
+            n = NUMEROS.get(v) or (int(v) if v.isdigit() else 0)
+            if 1 <= n <= 60 and n not in (30, 32, 34, 36, 38):
+                return n
+    return 0
+
+
+def analizar(contacto, mensajes):
+    producto, talla, i_catalogo = "", "", -1
+    for i, m in enumerate(mensajes):
+        if m.get("fromAI") or m.get("fromMe"):
+            for fid in re.findall(r"folders/([\w-]+)", m.get("text") or ""):
+                if fid in CATALOGOS:
+                    producto, t = CATALOGOS[fid]
+                    talla = t or talla
+                    i_catalogo = i
+    titular = ((contacto.get("ctwaData") or {}).get("headline") or "").lower()
+    textos_cliente = [(m.get("text") or m.get("transcription") or "") for m in mensajes
+                      if not m.get("fromAI") and not m.get("fromMe")]
+    todo_cliente = " ".join(textos_cliente)
+    if not producto:
+        bajo = (todo_cliente + " " + titular).lower()
+        producto = ("pantalonetas" if "pantalonet" in bajo else "camisetas" if "camiset" in bajo else "")
+
+    despues = mensajes[i_catalogo + 1:] if i_catalogo >= 0 else []
+    fotos = sum(1 for m in despues if m.get("type") == "image" and not m.get("fromAI") and not m.get("fromMe"))
+    texto_despues = " ".join((m.get("text") or m.get("transcription") or "") for m in despues
+                             if not m.get("fromAI") and not m.get("fromMe"))
+    escrita = cantidad_escrita(texto_despues)
+    cantidad = fotos if (fotos and escrita > fotos * 2 and escrita < 12) else (escrita or fotos)
+    total = PRECIOS.get(producto, {}).get(cantidad, 0)
+
+    direccion = next((t for t in textos_cliente if RE_DIRECCION.search(t) and re.search(r"\d", t)), "")
+    telefono = next(iter(RE_TELEFONO.findall(todo_cliente)), "")
+    pago = next((n for n, r in RE_PAGO if r.search(todo_cliente)), "")
+    comprobante = bool(RE_COMPROBANTE.search(todo_cliente))
+    bot_listo = any(m.get("fromAI") and RE_LISTO_BOT.search(m.get("text") or "") for m in despues)
+
+    if RE_PERDIDO.search(" ".join(textos_cliente[-3:])):
+        etapa = "Perdido"
+    elif comprobante or (cantidad and direccion and (pago or bot_listo)):
+        etapa = "GestionarPedido"
+    elif cantidad:
+        etapa = "Pedido"
+    elif i_catalogo >= 0 or RE_INTERES.search(todo_cliente + " " + titular):
+        etapa = "Lead"
+    else:
+        etapa = "Conversaciones"
+
+    faltan = [n for n, v in (("cantidad", cantidad), ("talla", talla), ("dirección", direccion),
+                             ("teléfono", telefono), ("medio de pago", pago)) if not v]
+    if cantidad > 6:
+        faltan.append("cotización especial (más de 6 / posible mayorista)")
+    precio_txt = f"${total:,}".replace(",", ".") if total else "por cotizar"
+    resumen = (f"{'Interesado en ' + producto if producto else 'Producto sin definir'}"
+               f"{' talla ' + talla if talla else ''}. "
+               + (f"Envió {fotos} foto(s) después del catálogo. " if fotos else "")
+               + (f"Pide {cantidad} → {precio_txt}. " if cantidad else "")
+               + (f"Dirección: {direccion[:120]}. " if direccion else "")
+               + (f"Pago: {pago}. " if pago else "")
+               + ("⚠ Dice que ya pagó: revisar comprobante. " if comprobante else ""))
+    siguiente = {
+        "Conversaciones": "Enviar catálogo y preguntar talla.",
+        "Lead": "Que elija diseños: pedir fotos de los que le gustan.",
+        "Pedido": "Confirmar selección y pedir datos de envío y medio de pago.",
+        "GestionarPedido": "Validar disponibilidad en bodega, confirmar al cliente y despachar.",
+        "Perdido": "Cliente no interesado. Opcional: retomar con plantilla en unos días.",
+    }[etapa]
+    return {
+        "producto": producto or "desconocido", "etapa": etapa, "motivo_etapa": "reglas",
+        "fotos_de_prendas": fotos, "descripcion_fotos": [], "comprobante_de_pago": comprobante,
+        "cantidad_prendas": cantidad, "talla": talla, "total_cotizado": total, "modalidad_pago": pago,
+        "nombre": "", "telefono": telefono, "direccion": direccion[:200], "ciudad": "",
+        "datos_faltantes": faltan, "necesita_asesor_ahora": etapa == "GestionarPedido",
+        "errores_del_bot": [], "resumen_para_asesor": resumen.strip(), "siguiente_paso": siguiente,
+    }
+
+
+def ronda(args, estado):
+    _, etapas = logichat.request("GET", "/api/stages")
+    _, asesores = logichat.request("GET", "/api/advisors")
+    _, etiquetas = logichat.request("GET", "/api/labels")
+    _, data = logichat.request("GET", "/cliente/data")
+    crm = data.get("crm_contacts", {}) if isinstance(data, dict) else {}
+    _, convs = logichat.request("GET", "/cliente/meta/conversations")
+    convs = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
+    ahora = time.time() * 1000
+    if args.chat:
+        candidatos = [c for c in convs if c["from"] == args.chat] or [{"from": args.chat}]
+    else:
+        candidatos = sorted(
+            (c for c in convs
+             if (c.get("lastTs") or 0) > max(estado.get(c["from"], 0), ahora - args.horas * 3600e3)
+             and ahora - (c.get("lastTs") or 0) > args.silencio * 60e3),
+            key=lambda c: c.get("lastTs") or 0, reverse=True)[: args.max]
+    os.makedirs(INFORMES, exist_ok=True)
+    salida = os.path.join(INFORMES, f"gratis-{datetime.now():%Y-%m-%d}.jsonl")
+    print(f"{datetime.now():%H:%M:%S} · {len(candidatos)} chats · modo {args.modo} · sin IA ($0)")
+    for conv in candidatos:
+        tel = conv["from"]
+        contacto = {**conv, **crm.get(tel, {})}
+        st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
+        if st != 200 or not isinstance(msgs, list) or not msgs:
+            continue
+        a = analizar(contacto, msgs)
+        cambios = decidir_cambios(contacto, a, etapas, asesores, etiquetas)
+        if not a["descripcion_fotos"] and INICIO_IA_PRESENTE(contacto):
+            cambios.pop("nota", None)  # no pisar una nota más completa hecha con IA
+        aplicado = None
+        if args.modo == "sombra":
+            aplicado = aplicar(tel, contacto, cambios)[0] if "nota" in cambios else aplicar_sin_nota(tel, cambios)
+        estado[tel] = conv.get("lastTs") or ahora
+        if not SILENCIOSO:
+          with open(salida, "a") as f:
+            f.write(json.dumps({"telefono": tel, "nombre": contacto.get("name") or conv.get("pushName"),
+                                "etapa_antes": contacto.get("stageName") or "", "analisis": a,
+                                "mueve_a": (cambios.get("stage") or {}).get("name"), "aplicado": aplicado,
+                                "ts": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
+        quien = "chat" if SILENCIOSO else f"{tel} {contacto.get('name') or ''}"
+        print(f" ✓ {quien}: {contacto.get('stageName') or '—'} → "
+              f"{(cambios.get('stage') or {}).get('name') or '(igual)'} · {a['cantidad_prendas']} {a['producto']} "
+              f"{a['talla']} · ${a['total_cotizado']:,}")
+        if args.modo == "sombra":
+            os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
+            json.dump(estado, open(ESTADO, "w"))
+    return salida
+
+
+def INICIO_IA_PRESENTE(contacto):
+    notas = contacto.get("notes") or ""
+    return "Fotos elegidas:" in notas  # nota previa hecha con IA (describe diseños)
+
+
+def aplicar_sin_nota(tel, cambios):
+    campos = {"updatedAt": int(time.time() * 1000)}
+    if "stage" in cambios:
+        campos.update(stageId=cambios["stage"]["id"], stageName=cambios["stage"]["name"])
+    if "advisor" in cambios:
+        campos.update(advisorId=cambios["advisor"]["id"], advisorName=cambios["advisor"]["name"])
+    if "dealValue" in cambios:
+        campos["dealValue"] = cambios["dealValue"]
+    if "labels" in cambios:
+        campos["labels"] = cambios["labels"]
+    if len(campos) == 1:
+        return "sin cambios"
+    return logichat.request("PATCH", f"/api/contacts/{tel}", campos)[0]
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--modo", choices=["prueba", "sombra"], default="prueba")
+    p.add_argument("--horas", type=float, default=24)
+    p.add_argument("--max", type=int, default=30)
+    p.add_argument("--chat")
+    p.add_argument("--silencio", type=float, default=10)
+    p.add_argument("--vigilar", type=int, default=0)
+    args = p.parse_args()
+    estado = json.load(open(ESTADO)) if (args.modo == "sombra" and os.path.exists(ESTADO)) else {}
+    while True:
+        try:
+            salida = ronda(args, estado)
+        except Exception as e:  # noqa: BLE001
+            print(f"{datetime.now():%H:%M:%S} ! ronda fallida: {type(e).__name__ if SILENCIOSO else e}")
+            if not args.vigilar:
+                raise SystemExit(1)
+        if not args.vigilar:
+            print("Informe:", salida)
+            break
+        time.sleep(args.vigilar)
+
+
+if __name__ == "__main__":
+    main()
