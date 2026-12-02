@@ -236,7 +236,7 @@ def ronda_cotizar(args, estado):
     _, convs = logichat.request("GET", "/cliente/meta/conversations")
     ahora = time.time()
     candidatos = [c for c in (convs if isinstance(convs, list) else [])
-                  if c.get("from") and c.get("lastFromClient") and not c.get("closed")
+                  if c.get("from") and not c.get("closed")
                   and ahora - (c.get("lastTs") or 0) / 1000 < cotizador.MAX_ANTIGUEDAD_S
                   and (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)]
     convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]

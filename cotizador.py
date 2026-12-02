@@ -125,9 +125,8 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     if estado.get(clave) == ultima.get("ts"):
         return None, "ya cotizado"
     i_ult = msgs.index(ultima)
-    if any(saliente(m) and RE_PRECIO.search(m.get("text") or "") for m in msgs[i_ult + 1:]):
-        return None, "ya le cotizaron"
     if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < ASESOR_ACTIVO_S
+           and not re.match(r"(Diseño \d+|¡Buena elección|¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos)", m.get("text") or "")
            for m in msgs):
         return None, "asesor atendiendo"
     texto_cliente = " ".join((m.get("text") or m.get("transcription") or "") for m in despues if not saliente(m))
@@ -136,6 +135,11 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     total = promos.precio_total(n if producto == "camisetas" else 0, n if producto == "pantalonetas" else 0)
     if not total or n > 60:
         return None, f"{n} prendas: cotización especial"
+    # Ya le cotizaron si después de las fotos alguien le dio ESE total (no basta con mostrar la tabla de combos).
+    total_txt = pesos(total)
+    if any(saliente(m) and total_txt in (m.get("text") or "") and "¿cuánt" not in (m.get("text") or "").lower()
+           for m in msgs[i_ult + 1:]):
+        return None, "ya le cotizaron"
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
     return armar_mensaje(producto, talla, n, total, tiene_dir), clave

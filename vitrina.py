@@ -107,7 +107,7 @@ def numeros_elegidos(texto, maximo):
 RE_PIDE_FOTOS = re.compile(
     r"(m[aá]nd|man\s*d|env[ií]|p[aá]s|comp[aá]rt|ense[ñn]|mu[eé]str)\w*\s*(me|nos)?\s*(unas?\s+|las\s+|algunas\s+|m[aá]s\s+)?f+o+t+[oiu]"
     r"|tien(es|en) fotos|hay fotos|ver (las |unas )?fotos|fotos? (por ?fa|por favor|de (los|las) dise)|^\s*fot[oi]\w*\s*[?!.]*\s*$"
-    r"|no (me )?(abre|carga|sirve|funciona) (el )?(link|enlace|cat[aá]logo|drive)|no puedo (abrir|ver) (el )?(link|enlace|cat[aá]logo)",
+    r"|no (me )?(abre|carga|sirve|funciona|deja)\b|no puedo (abrir|ver) (el )?(link|enlace|cat[aá]logo)",
     re.I)
 # El cliente avisa que ÉL ya mandó fotos (no está pidiendo): no se dispara la vitrina.
 RE_YA_MANDE = re.compile(r"(te |ya )?(mand[eé]|envi[eé]|pas[eé])\s+(las |unas )?fotos|ya te (las )?(mand|envi)", re.I)
@@ -121,11 +121,13 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     cliente = [m for m in msgs if not (m.get("fromAI") or m.get("fromMe"))]
     if not cliente:
         return None
-    ult = cliente[-1]
-    texto = (ult.get("text") or ult.get("transcription") or "")
-    ts_ult = ult.get("ts") or 0
     ya = estado.get("vit:" + tel, 0)
-    pide_ahora = bool(RE_PIDE_FOTOS.search(texto)) and not RE_YA_MANDE.search(texto) and ts_ult > ya
+    pedidos = [m for m in cliente if (m.get("ts") or 0) > ya
+               and RE_PIDE_FOTOS.search(m.get("text") or m.get("transcription") or "")
+               and not RE_YA_MANDE.search(m.get("text") or m.get("transcription") or "")]
+    ult = pedidos[-1] if pedidos else cliente[-1]
+    ts_ult = ult.get("ts") or 0
+    pide_ahora = bool(pedidos)
     pendiente = estado.get("vitpend:" + tel, 0) > ya
     if not (pide_ahora or pendiente):
         return None
