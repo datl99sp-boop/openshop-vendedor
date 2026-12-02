@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import logichat
 
 N_FOTOS = int(os.environ.get("VITRINA_FOTOS", "0"))   # 0 = todas las fotos de la carpeta
-CACHE_S = 20 * 60   # el Drive se actualiza cada noche: se relee con frecuencia
+CACHE_S = 0   # el Drive cambia todos los días: se lee en el momento de cada envío, nunca se guarda
 _cache = {}
 
 
@@ -145,9 +145,29 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     if not producto:
         return None
     if not talla:
+        talla = talla_en_texto(" ".join((m.get("text") or m.get("transcription") or "") for m in cliente[-4:]), producto)
+    if not talla:
         # Sin talla serían cientos de fotos: se espera a que el bot pregunte y el cliente la diga.
         if pide_ahora:
             estado["vitpend:" + tel] = ts_ult
         return None
     carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t == talla]
     return carpetas, producto, talla, max(ts_ult, estado.get("vitpend:" + tel, 0))
+
+
+JEAN_A_TALLA = {"30": "S", "32": "M", "34": "L", "36": "XL", "38": "XXL"}
+
+
+def talla_en_texto(texto, producto):
+    """Talla dicha por el cliente: «talla M», «soy L», «xl», «2xl», o jean 30-38 (solo pantalonetas)."""
+    t = " " + texto.lower() + " "
+    if re.search(r"\b(xxl|2xl)\b", t):
+        return "XXL"
+    m = re.search(r"\b(talla\s*|soy\s*|la\s*|en\s*)?(xl|l|m|s)\b(?!\w)", t)
+    if m and (m.group(1) or len(texto.strip()) <= 4):
+        talla = m.group(2).upper()
+        return "M" if (talla == "S" and producto == "camisetas") else talla
+    j = re.search(r"\b(30|32|34|36|38)\b", t)
+    if j and producto == "pantalonetas":
+        return JEAN_A_TALLA[j.group(1)]
+    return ""
