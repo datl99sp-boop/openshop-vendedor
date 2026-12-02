@@ -34,7 +34,8 @@ jobs:
           LOGICHAT_LICENSE_KEY: ${{ secrets.LOGICHAT_LICENSE_KEY }}
           VENDEDOR_SILENCIOSO: "1"
           TZ: America/Bogota
-        run: python vendedor_gratis.py --modo sombra --horas 24 --max 40 --silencio 10
+        # Corre ~9 minutos: revisa fotos nuevas cada 60 s (cotiza) y actualiza el CRM cada 10 min.
+        run: python vendedor_gratis.py --modo sombra --cotizar --vigilar 60 --duracion 540 --cada-crm 600 --horas 24 --max 40 --silencio 10
       - name: Guardar estado
         if: always()
         uses: actions/cache/save@v4

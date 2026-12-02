@@ -22,6 +22,7 @@ from datetime import datetime
 
 import logichat
 from crm import aplicar, decidir_cambios
+import cotizador
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -223,6 +224,43 @@ def aplicar_sin_nota(tel, cambios):
     return logichat.request("PATCH", f"/api/contacts/{tel}", campos)[0]
 
 
+def ronda_cotizar(args, estado):
+    """Cada minuto: cotiza a los clientes que acaban de mandar fotos y nadie les ha respondido el precio."""
+    _, convs = logichat.request("GET", "/cliente/meta/conversations")
+    ahora = time.time()
+    candidatos = [c for c in (convs if isinstance(convs, list) else [])
+                  if c.get("from") and c.get("lastFromClient") and not c.get("closed")
+                  and ahora - (c.get("lastTs") or 0) / 1000 < cotizador.MAX_ANTIGUEDAD_S
+                  and (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)]
+    if not candidatos:
+        return
+    _, data = logichat.request("GET", "/cliente/data")
+    crm = data.get("crm_contacts", {}) if isinstance(data, dict) else {}
+    for conv in candidatos:
+        tel = conv["from"]
+        st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
+        if st != 200 or not isinstance(msgs, list):
+            continue
+        contacto = {**conv, **crm.get(tel, {})}
+        texto, motivo = cotizador.evaluar(tel, contacto, msgs, estado, CATALOGOS, PRECIOS,
+                                          cantidad_escrita, RE_DIRECCION)
+        if motivo != "todavía mandando fotos":
+            estado["chk:" + tel] = conv.get("lastTs") or 0
+        if not texto:
+            continue
+        quien = "chat" if SILENCIOSO else tel
+        if args.cotizar:
+            ok, st = cotizador.enviar(tel, texto, contacto)
+            if ok:
+                estado[motivo] = [m for m in msgs if m.get("type") == "image"][-1].get("ts")
+            print(f"{datetime.now():%H:%M:%S} 💬 cotización {'enviada' if ok else 'FALLÓ ' + str(st)} a {quien}")
+        else:
+            print(f"{datetime.now():%H:%M:%S} 💬 (prueba) cotizaría a {quien}: {texto if not SILENCIOSO else ''}")
+    if args.modo == "sombra":
+        os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
+        json.dump(estado, open(ESTADO, "w"))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--modo", choices=["prueba", "sombra"], default="prueba")
@@ -230,18 +268,27 @@ def main():
     p.add_argument("--max", type=int, default=30)
     p.add_argument("--chat")
     p.add_argument("--silencio", type=float, default=10)
-    p.add_argument("--vigilar", type=int, default=0)
+    p.add_argument("--vigilar", type=int, default=0, help="segundos entre revisiones de fotos (0 = una ronda)")
+    p.add_argument("--cotizar", action="store_true", help="enviar de verdad las cotizaciones por WhatsApp")
+    p.add_argument("--duracion", type=int, default=0, help="segundos máximos de ejecución (0 = sin límite)")
+    p.add_argument("--cada-crm", type=int, default=600, help="segundos entre actualizaciones del CRM")
     args = p.parse_args()
+    inicio, ultimo_crm = time.time(), 0
     estado = json.load(open(ESTADO)) if (args.modo == "sombra" and os.path.exists(ESTADO)) else {}
+    salida = None
     while True:
         try:
-            salida = ronda(args, estado)
+            ronda_cotizar(args, estado)
+            if time.time() - ultimo_crm >= args.cada_crm:
+                salida = ronda(args, estado)
+                ultimo_crm = time.time()
         except Exception as e:  # noqa: BLE001
             print(f"{datetime.now():%H:%M:%S} ! ronda fallida: {type(e).__name__ if SILENCIOSO else e}")
             if not args.vigilar:
                 raise SystemExit(1)
-        if not args.vigilar:
-            print("Informe:", salida)
+        if not args.vigilar or (args.duracion and time.time() - inicio + args.vigilar > args.duracion):
+            if salida and not SILENCIOSO:
+                print("Informe:", salida)
             break
         time.sleep(args.vigilar)
 

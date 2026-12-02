@@ -1,0 +1,108 @@
+"""Cotizador automático: si el cliente manda N fotos después del catálogo, le cotiza N prendas.
+
+El bot de Logichat no ve las imágenes y la venta se frena ahí. Este módulo:
+  1. detecta que el cliente terminó de mandar fotos (pasó 1 minuto sin fotos nuevas),
+  2. revisa que nadie le haya cotizado ya (bot o asesor) y que ningún asesor esté atendiendo,
+  3. cuenta 1 prenda por foto (o usa la cantidad que el cliente escribió),
+  4. envía por WhatsApp el total con la tabla de precios y pide los datos de envío para cerrar.
+"""
+import re
+import time
+
+import logichat
+
+ESPERA_FOTOS_S = 60          # el cliente terminó de mandar fotos
+MAX_ANTIGUEDAD_S = 6 * 3600  # no revivir chats viejos (eso lo hacen los seguimientos)
+ASESOR_ACTIVO_S = 30 * 60    # si un asesor escribió hace menos de esto, no interviene
+RE_PRECIO = re.compile(r"\$\s?\d{2,3}[.,]\d{3}")
+
+NOMBRES = {"camisetas": ("camiseta", "camisetas"), "pantalonetas": ("pantaloneta", "pantalonetas")}
+COMBO3 = {"camisetas": 189900, "pantalonetas": 159900}
+
+
+def pesos(v):
+    return "$" + f"{v:,}".replace(",", ".")
+
+
+def saliente(m):
+    return bool(m.get("fromAI") or m.get("fromMe"))
+
+
+def armar_mensaje(producto, talla, n, total, tiene_direccion):
+    uno, varios = NOMBRES[producto]
+    prendas = f"{n} {varios if n > 1 else uno}" + (f" talla {talla}" if talla else "")
+    lineas = []
+    if n == 1:
+        lineas.append(f"¡Buena elección! 🔥 Tu {uno}{' talla ' + talla if talla else ''} te queda en {pesos(total)}, "
+                      "con envío gratis a toda Colombia y pagas al recibir.")
+        lineas.append(f"Dato: llevando 3 te quedan en {pesos(round(COMBO3[producto] / 3))} c/u 😉")
+    else:
+        lineas.append(f"¡Buena elección! 🔥 Tus {prendas} te quedan en {pesos(total)} "
+                      f"({pesos(round(total / n))} c/u), con envío gratis a toda Colombia y pagas al recibir.")
+        if n == 2:
+            lineas.append(f"Por solo {pesos(COMBO3[producto] - total)} más te llevas la tercera 😉")
+    if tiene_direccion:
+        lineas.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
+    else:
+        lineas.append(f"Para {'enviártelas' if n > 1 else 'enviártela'}, pásame:\nNombre completo:\nTeléfono:\nDirección:\nCiudad:")
+        lineas.append("¿Pagas al recibir o por transferencia (5 % de descuento)?")
+    return "\n".join(lineas)
+
+
+def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, re_direccion, ahora=None):
+    """Devuelve (texto, clave_estado) si hay que cotizar, o (None, motivo)."""
+    ahora = ahora or time.time()
+    if not tel.isdigit():
+        return None, "canal no WhatsApp"
+    if contacto.get("iaDisabled"):
+        return None, "IA apagada (lo atiende una persona)"
+    i_cat, producto, talla = -1, "", ""
+    for i, m in enumerate(msgs):
+        if saliente(m):
+            for fid in re.findall(r"folders/([\w-]+)", m.get("text") or ""):
+                if fid in catalogos:
+                    producto, t = catalogos[fid]
+                    talla = t or talla
+                    i_cat = i
+    if i_cat < 0 or not producto:
+        return None, "sin catálogo enviado"
+    despues = msgs[i_cat + 1:]
+    fotos = [m for m in despues if m.get("type") == "image" and not saliente(m)]
+    if not fotos:
+        return None, "sin fotos"
+    ultima = fotos[-1]
+    t_ultima = (ultima.get("ts") or 0) / 1000
+    if ahora - t_ultima < ESPERA_FOTOS_S:
+        return None, "todavía mandando fotos"
+    if ahora - t_ultima > MAX_ANTIGUEDAD_S:
+        return None, "fotos viejas"
+    clave = f"cot:{tel}"
+    if estado.get(clave) == ultima.get("ts"):
+        return None, "ya cotizado"
+    i_ult = msgs.index(ultima)
+    if any(saliente(m) and RE_PRECIO.search(m.get("text") or "") for m in msgs[i_ult + 1:]):
+        return None, "ya le cotizaron"
+    if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < ASESOR_ACTIVO_S
+           for m in msgs):
+        return None, "asesor atendiendo"
+    texto_cliente = " ".join((m.get("text") or m.get("transcription") or "") for m in despues if not saliente(m))
+    escrita = cantidad_escrita(texto_cliente)
+    n = len(fotos) if (escrita > len(fotos) * 2 and escrita < 12) else (escrita or len(fotos))
+    total = precios.get(producto, {}).get(n)
+    if not total:
+        return None, f"{n} prendas: cotización especial"
+    tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
+                    for m in msgs if not saliente(m))
+    return armar_mensaje(producto, talla, n, total, tiene_dir), clave
+
+
+def enviar(tel, texto, contacto):
+    """Envía por WhatsApp y, si Logichat apagara la IA del chat por el envío, la vuelve a encender."""
+    st, r = logichat.request("POST", f"/cliente/meta/send/{tel}", {"to": tel, "text": texto})
+    ok = st == 200 and isinstance(r, dict) and r.get("ok", True) and not r.get("windowClosed")
+    if ok and not contacto.get("iaDisabled"):
+        _, data = logichat.request("GET", "/cliente/data")
+        ahora_c = (data.get("crm_contacts", {}) if isinstance(data, dict) else {}).get(tel, {})
+        if ahora_c.get("iaDisabled"):
+            logichat.request("POST", "/cliente/contact-ia", {"contactId": tel, "iaDisabled": False})
+    return ok, st
