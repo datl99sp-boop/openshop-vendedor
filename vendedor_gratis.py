@@ -23,6 +23,7 @@ from datetime import datetime
 import logichat
 from crm import aplicar, decidir_cambios
 import cotizador
+import despacho
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -234,10 +235,16 @@ def ronda_cotizar(args, estado):
                   if c.get("from") and c.get("lastFromClient") and not c.get("closed")
                   and ahora - (c.get("lastTs") or 0) / 1000 < cotizador.MAX_ANTIGUEDAD_S
                   and (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)]
-    if not candidatos:
+    convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
+    pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA
+                                        and not estado.get("desp:" + c["from"]) for c in convs_ok)
+    if not candidatos and not pend_desp:
         return
     _, data = logichat.request("GET", "/cliente/data")
     crm = data.get("crm_contacts", {}) if isinstance(data, dict) else {}
+    if pend_desp:
+        despacho.revisar(convs_ok, crm, estado, enviar=args.cotizar,
+                         log=lambda t: print(f"{datetime.now():%H:%M:%S} 📦 {t if not SILENCIOSO or 'prueba' not in t else 'prueba'}"))
     for conv in candidatos:
         tel = conv["from"]
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")

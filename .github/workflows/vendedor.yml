@@ -32,6 +32,7 @@ jobs:
       - name: Revisar chats y actualizar CRM
         env:
           LOGICHAT_LICENSE_KEY: ${{ secrets.LOGICHAT_LICENSE_KEY }}
+          BODEGA_TELEFONO: ${{ secrets.BODEGA_TELEFONO }}
           VENDEDOR_SILENCIOSO: "1"
           TZ: America/Bogota
         # Corre ~9 minutos: revisa fotos nuevas cada 60 s (cotiza) y actualiza el CRM cada 10 min.
