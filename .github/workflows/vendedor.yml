@@ -12,6 +12,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   ronda:
@@ -43,6 +44,13 @@ jobs:
         with:
           path: estado
           key: estado-${{ github.run_id }}
+      # Cada ronda lanza la siguiente: así corre sin pausa aunque GitHub retrase los horarios programados.
+      # Para detenerlo: Actions → Vendedor OpenShop → Disable workflow.
+      - name: Encadenar la siguiente ronda
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run vendedor.yml --ref main --repo ${{ github.repository }}
 
   # GitHub apaga las tareas programadas de un repositorio sin actividad durante 60 días.
   # Este paso hace un commit vacío el día 1 de cada mes para mantenerlo encendido.
