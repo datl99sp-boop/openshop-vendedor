@@ -10,7 +10,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Nombres de combos: 1 Individual · 2 Dúo · 3 Trío ⭐ Mejor opción · 4 Pack Ahorro · 5 Pack Súper Ahorro · 6 Pack Máximo Ahorro.
 - Promo mixta (hasta 6 prendas): la colección con más prendas paga su combo; cada prenda de la otra se cobra al PRECIO POR UNIDAD del paquete que completa en su propia tabla. Ej.: 3 pantalonetas + 1 camiseta = $159.900 + $57.475 (unidad del paquete de 4 camisetas) = $217.375; 4 camisetas + 1 pantaloneta = $229.900 + $47.980 (unidad del paquete de 5 pantalonetas) = $277.880.
 - Venta cruzada: con prendas elegidas de una colección, ofrecer UNA prenda de la otra al precio por unidad del paquete que completa (3 pantalonetas → camiseta a $57.475; 4 camisetas → pantaloneta a $47.980), ofreciendo el catálogo y preguntando su talla en esa colección (nunca «¿Te la agrego?» sin que haya visto diseños).
-- El cotizador no interviene si un asesor ya escribió en el chat después de las fotos.
+- El cotizador no interviene si un asesor ya escribió en el chat después de las fotos (aunque haya sido hace más de 30 min).
 - Mayorista inmediato: «para negocio», «revender», «surtir», «docena», «emprender» → precios por mayor + mínimos + catálogos de los dos productos + aclarar que esta línea es especializada en camisetas/pantalonetas + SIEMPRE la línea mayorista (https://wa.me/573153214048) y el grupo de difusión (https://chat.whatsapp.com/JZ4r3Y3oqQ41QfHYAbtaxv) para otros productos.
 - Por mayor: solo camisetas desde 7 → $45.000 c/u; solo pantalonetas desde 7 → $38.000 c/u; mezclado mínimo 8 prendas. Mezclado de 7 = invitar a sumar 1. Atender al mayorista en el mismo chat; la línea mayorista es opcional. Envío y pago de pedidos por mayor: los confirma el asesor.
 - Envío gratis a toda Colombia, pago al recibir; transferencia con 5 % de descuento; también Addi, Sistecrédito y link de pago.
@@ -23,6 +23,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Horma: Regular Fit, corte cómodo y caída genial → el cliente pide su talla real. Nunca «ajustada al cuerpo». Respuesta corta.
 - Todo precio va con su valor: envío totalmente gratis a cualquier parte del país, pago al recibir o cualquier medio de pago, garantía extendida por defectos de fábrica.
 - Mensajes cortos y naturales (máx. 3 líneas, una idea por mensaje), nunca párrafos; la información larga se da por partes preguntando si quiere más. Datos primero, medio de pago después, luego el resumen. El cotizador envía su respuesta en 3–4 mensajes cortos.
+- El saludo viejo «Bienvenido a Open shop ¿En qué podemos ayudarte hoy?» ya no se usa (se quitó de la sección 2 del prompt).
 - Saludo cálido una sola vez, vendiendo a la mente (beneficio concreto), nunca «bienvenido a la casa» ni «¿En qué podemos ayudarte?» si el cliente ya pidió algo o el chat ya existía.
 - Primer mensaje: catálogo + promo + pregunta de talla, con espacios entre bloques.
 - Catálogo del producto que pidió el CLIENTE (sus palabras o el anuncio), nunca guiarse por nuestras promociones; si no está claro, preguntar.
@@ -43,6 +44,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 ## Qué es una venta
 - Venta = el cliente mandó sus datos de envío completos (dirección + teléfono o cédula, o un mensaje con nombre/cédula/teléfono/dirección/ciudad). «La gente no manda datos privados porque sí: los manda porque ya quiere que le envíen.»
 - Si el chat sigue en Conversaciones/Lead/Pedido/Perdido (por ejemplo, porque al asesor se le pasó moverlo), el sistema lo mueve solo a «GestionarPedido», con valor, asesor de pedidos y nota «💰 VENTA (datos completos)». Esa etapa ya cuenta como venta y se reporta a Meta.
+- También es venta cuando el asesor o el bot repiten los datos («¿A esos mismos datos?») y el cliente responde «sí» (clientes que repiten compra).
 - Para saber cuántas ventas van: contar los chats en GestionarPedido / Pagado / Despacho / Tránsito / Entregado / Liquidado del día.
 
 ## Chats no leídos
@@ -50,7 +52,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 
 ## Automatizaciones (GitHub Actions, cada minuto)
 - Cotizador: N fotos después del catálogo = N prendas → total con combo, oferta cruzada, datos y pagos.
-- Vitrina: todas las fotos de la talla desde Drive cuando las piden.
+- Vitrina: todas las fotos de la talla desde Drive cuando las piden. Mientras se envían, el bot de ese chat se apaga (para que no invente listas) y se vuelve a prender al terminar. Las fotos y el CRM corren en segundo plano para que nada frene las respuestas.
 - CRM: etapas Lead → Pedido (al cotizar) → GestionarPedido, etiquetas, valor y nota para el asesor.
 - Despacho: al pasar a «Despacho», el pedido y sus fotos se envían al WhatsApp de bodega.
 - Venta por datos completos: chat con datos → GestionarPedido (`ventas_datos.py`).
