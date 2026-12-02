@@ -49,7 +49,8 @@ def armar_mensaje(producto, talla, n, total, tiene_direccion):
     if cruzada and n >= 3:
         otro, valor = cruzada
         lineas.append(f"🎁 Y por tu compra, puedes sumar una {promos.OTRO[producto][:-1]} por solo {pesos(valor)} "
-                      f"(precio especial de combo). ¿Te la agrego?")
+                      f"(precio especial de combo). Si quieres, te comparto el catálogo de {promos.OTRO[producto]}: "
+                      f"¿qué talla usas en {promos.OTRO[producto]}? 😉")
     if tiene_direccion:
         lineas.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
     else:
@@ -75,6 +76,16 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
         lineas.append("Y pásame: Nombre completo, Cédula, Teléfono, Dirección (con barrio) y Ciudad, "
                       "y te confirmo el envío y la forma de pago 🙌")
     return "\n\n".join(lineas)
+
+
+RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
+                        r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop)")
+
+
+def es_del_sistema(m):
+    """Mensajes enviados por este sistema (no por una persona)."""
+    return bool(RE_SISTEMA.match(m.get("text") or "")) or (m.get("type") == "image" and m.get("fromMe")
+                                                            and re.match(r"Diseño \d+", m.get("text") or ""))
 
 
 def _sin_reenvios(fotos):
@@ -163,10 +174,13 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     total = promos.precio_total(n if producto == "camisetas" else 0, n if producto == "pantalonetas" else 0)
     if not total or n > 60:
         return None, f"{n} prendas: cotización especial"
-    # Ya le cotizaron si después de las fotos alguien le dio ESE total (no basta con mostrar la tabla de combos).
-    total_txt = pesos(total)
-    if any(saliente(m) and total_txt in (m.get("text") or "") and "¿cuánt" not in (m.get("text") or "").lower()
-           for m in msgs[i_ult + 1:]):
+    # Si un asesor (persona) ya escribió después de las fotos, él lleva la venta: no se interviene.
+    if any(m.get("fromMe") and not m.get("fromAI") and not es_del_sistema(m) for m in msgs[i_ult + 1:]):
+        return None, "lo atiende un asesor"
+    # Ya le cotizaron si después de las fotos alguien le dio ESE total, escrito como sea (159.900 / 159,900 / 159900).
+    cifras = str(total)
+    if any(saliente(m) and cifras in re.sub(r"[^\d]", "", m.get("text") or "")
+           and "¿cuánt" not in (m.get("text") or "").lower() for m in msgs[i_ult + 1:]):
         return None, "ya le cotizaron"
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
