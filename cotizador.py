@@ -77,6 +77,27 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     return "\n\n".join(lineas)
 
 
+def _sin_reenvios(fotos):
+    """Agrupa las fotos en tandas (más de 25 s entre una y otra = tanda nueva). Si el cliente reenvía una
+    tanda del mismo tamaño que la anterior (porque le volvieron a mandar el catálogo o preguntaron de nuevo),
+    se cuenta una sola vez."""
+    tandas, actual = [], [fotos[0]]
+    for f in fotos[1:]:
+        if (f.get("ts") or 0) - (actual[-1].get("ts") or 0) > 25_000:
+            tandas.append(actual)
+            actual = [f]
+        else:
+            actual.append(f)
+    tandas.append(actual)
+    unicas = [tandas[0]]
+    for t in tandas[1:]:
+        if len(t) != len(unicas[-1]):
+            unicas.append(t)
+        else:
+            unicas[-1] = t   # reenvío: se queda con la última tanda
+    return [f for t in unicas for f in t]
+
+
 def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, re_direccion, ahora=None):
     """Devuelve (texto, clave_estado) si hay que cotizar, o (None, motivo)."""
     ahora = ahora or time.time()
@@ -111,10 +132,17 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
                     i_cat = i
     if i_cat < 0 or not producto:
         return None, "sin catálogo enviado"
-    despues = msgs[i_cat + 1:]
+    # La selección actual empieza en el PRIMER catálogo enviado después de la última cotización
+    # (el bot a veces reenvía el catálogo después de que el cliente ya mandó sus fotos).
+    i_ultima_cot = max((i for i, m in enumerate(msgs) if saliente(m) and re.search(
+        r"(¡Buena elección|te queda[n]? en|qued[oó] registrad)", m.get("text") or "")), default=-1)
+    i_inicio = next((i for i, m in enumerate(msgs) if i > i_ultima_cot and saliente(m)
+                     and re.search(r"folders/([\w-]+)", m.get("text") or "")), i_cat)
+    despues = msgs[min(i_inicio, i_cat) + 1:]
     fotos = [m for m in despues if m.get("type") == "image" and not saliente(m)]
     if not fotos:
         return None, "sin fotos"
+    fotos = _sin_reenvios(fotos)
     ultima = fotos[-1]
     t_ultima = (ultima.get("ts") or 0) / 1000
     if ahora - t_ultima < ESPERA_FOTOS_S:
