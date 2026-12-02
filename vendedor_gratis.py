@@ -25,6 +25,7 @@ from crm import aplicar, decidir_cambios
 import cotizador
 import promos
 import despacho
+import vitrina
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -253,6 +254,20 @@ def ronda_cotizar(args, estado):
         if st != 200 or not isinstance(msgs, list):
             continue
         contacto = {**conv, **crm.get(tel, {})}
+        pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
+        if pedido_fotos:
+            carpetas, prod, talla, ts_ped = pedido_fotos
+            estado["vit:" + tel] = ts_ped
+            estado["chk:" + tel] = conv.get("lastTs") or 0
+            quien = "chat" if SILENCIOSO else tel
+            if args.cotizar:
+                enviadas = vitrina.enviar_vitrina(tel, carpetas, prod, talla)
+                estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod,
+                                         "refs": [n for _, _, n in enviadas]}
+                print(f"{datetime.now():%H:%M:%S} 🖼️ vitrina: {len(enviadas)} fotos enviadas a {quien}")
+            else:
+                print(f"{datetime.now():%H:%M:%S} 🖼️ (prueba) enviaría fotos de {prod} {talla} a {quien}")
+            continue
         texto, motivo = cotizador.evaluar(tel, contacto, msgs, estado, CATALOGOS, PRECIOS,
                                           cantidad_escrita, RE_DIRECCION)
         if motivo != "todavía mandando fotos":
@@ -281,6 +296,7 @@ def main():
     p.add_argument("--silencio", type=float, default=10)
     p.add_argument("--vigilar", type=int, default=0, help="segundos entre revisiones de fotos (0 = una ronda)")
     p.add_argument("--cotizar", action="store_true", help="enviar de verdad las cotizaciones por WhatsApp")
+    p.add_argument("--vitrina", action="store_true", help="enviar fotos de Drive cuando el cliente las pida")
     p.add_argument("--duracion", type=int, default=0, help="segundos máximos de ejecución (0 = sin límite)")
     p.add_argument("--cada-crm", type=int, default=600, help="segundos entre actualizaciones del CRM")
     args = p.parse_args()

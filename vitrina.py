@@ -47,12 +47,12 @@ def elegir(fotos, n, semilla):
     return rnd.sample(fotos, min(n, len(fotos)))
 
 
-def enviar_vitrina(tel, folder_id, producto, talla):
+def enviar_vitrina(tel, folder_ids, producto, talla):
     """Envía las fotos numeradas y el mensaje de cierre. Devuelve la lista enviada [(n, file_id, nombre)]."""
-    fotos = fotos_carpeta(folder_id)
+    fotos = [f for fid in folder_ids for f in fotos_carpeta(fid)]
     if not fotos:
         return []
-    elegidas = elegir(fotos, N_FOTOS, f"{tel}-{folder_id}")
+    elegidas = elegir(fotos, N_FOTOS, f"{tel}-{int(time.time() // 86400)}")
     enviadas = []
     for i, (fid, nombre) in enumerate(elegidas, 1):
         st, r = logichat.request("POST", f"/cliente/meta/send/{tel}",
@@ -79,3 +79,45 @@ def numeros_elegidos(texto, maximo):
     if not re.search(r"\d", t) or re.search(r"\d{2,}", t):
         return set()
     return {int(n) for n in RE_NUMEROS.findall(t) if 1 <= int(n) <= maximo}
+
+
+RE_PIDE_FOTOS = re.compile(
+    r"(m[aá]nd|env[ií]|p[aá]s|comp[aá]rt|ense[ñn]|mu[eé]str)\w*\s+(me\s+|nos\s+)?(unas?\s+|las\s+|algunas\s+|m[aá]s\s+)?fotos?"
+    r"|tien(es|en) fotos|hay fotos|ver (las |unas )?fotos|fotos (por ?fa|por favor|de (los|las) dise)"
+    r"|no (me )?(abre|carga|sirve|funciona) (el )?(link|enlace|cat[aá]logo|drive)|no puedo (abrir|ver) (el )?(link|enlace|cat[aá]logo)",
+    re.I)
+
+
+def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
+    """¿El cliente acaba de pedir fotos? Devuelve (folder_ids, producto, talla, ts_pedido) o None."""
+    ahora = ahora or time.time()
+    if not tel.isdigit() or contacto.get("iaDisabled"):
+        return None
+    cliente = [m for m in msgs if not (m.get("fromAI") or m.get("fromMe"))]
+    if not cliente:
+        return None
+    ult = cliente[-1]
+    texto = (ult.get("text") or ult.get("transcription") or "")
+    if not RE_PIDE_FOTOS.search(texto) or estado.get("vit:" + tel, 0) >= (ult.get("ts") or 0):
+        return None
+    if ahora - (ult.get("ts") or 0) / 1000 > 3600:
+        return None
+    if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < 1800 for m in msgs):
+        return None
+    producto, talla = "", ""
+    for m in msgs:
+        if m.get("fromAI") or m.get("fromMe"):
+            for fid in re.findall(r"folders/([\w-]+)", m.get("text") or ""):
+                if fid in catalogos:
+                    producto, t = catalogos[fid]
+                    talla = t or talla
+    todo = " ".join((m.get("text") or m.get("transcription") or "").lower() for m in cliente)
+    if not producto:
+        producto = "pantalonetas" if "pantalonet" in todo else "camisetas" if "camiset" in todo else ""
+    if not producto:
+        return None
+    if talla:
+        carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t == talla]
+    else:
+        carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t]
+    return carpetas, producto, talla, ult.get("ts") or 0

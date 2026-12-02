@@ -84,6 +84,23 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
         return None, "canal no WhatsApp"
     if contacto.get("iaDisabled"):
         return None, "IA apagada (lo atiende una persona)"
+    vit = estado.get("vitn:" + tel)
+    if vit:
+        import vitrina
+        despues_vit = [m for m in msgs if (m.get("ts") or 0) > vit["ts"] and not saliente(m)]
+        texto_v = " ".join((m.get("text") or m.get("transcription") or "") for m in despues_vit)
+        nums = vitrina.numeros_elegidos(texto_v, len(vit["refs"]))
+        clave_v = f"cotv:{tel}:{vit['ts']}"
+        if nums and not estado.get(clave_v) and not any(
+                saliente(m) and RE_PRECIO.search(m.get("text") or "") and (m.get("ts") or 0) > vit["ts"] for m in msgs):
+            n = len(nums)
+            total = promos.precio_total(n if vit["producto"] == "camisetas" else 0,
+                                        n if vit["producto"] == "pantalonetas" else 0)
+            if total:
+                tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
+                                for m in msgs if not saliente(m))
+                estado[clave_v] = 1
+                return armar_mensaje(vit["producto"], "", n, total, tiene_dir), clave_v
     i_cat, producto, talla = -1, "", ""
     for i, m in enumerate(msgs):
         if saliente(m):
