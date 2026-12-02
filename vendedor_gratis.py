@@ -59,7 +59,8 @@ RE_PAGO = [("transferencia", re.compile(r"transfer|nequi|daviplata|bancolombia",
 RE_COMPROBANTE = re.compile(r"comprobante|ya (pagu|transfer|consign)|ya te (pagu|transfer)", re.I)
 RE_PERDIDO = re.compile(r"no me interesa|ya no (quiero|lo quiero|las quiero)|no gracias|ya compr[eé] en otro", re.I)
 RE_INTERES = re.compile(r"cat[aá]logo|precio|cu[aá]nto|valen|tallas?|dise[ñn]os|quiero|me interesa|env[ií]o", re.I)
-RE_LISTO_BOT = re.compile(r"qued[oó] registrada tu selecci[oó]n|revisar disponibilidad en bodega", re.I)
+RE_LISTO_BOT = re.compile(r"qued[oó] registrad[ao]|revisar disponibilidad en bodega|pasamos a bodega", re.I)
+RE_CEDULA = re.compile(r"\b(c\.?\s?c\.?|c[eé]dula|cc)\s*[:#]?\s*([\d.]{6,13})|\b(\d{1,3}\.\d{3}\.\d{3})\b", re.I)
 
 
 def cantidad_escrita(texto):
@@ -110,13 +111,14 @@ def analizar(contacto, mensajes):
 
     direccion = next((t for t in textos_cliente if RE_DIRECCION.search(t) and re.search(r"\d", t)), "")
     telefono = next(iter(RE_TELEFONO.findall(todo_cliente)), "")
+    cedula = bool(RE_CEDULA.search(todo_cliente))
     pago = next((n for n, r in RE_PAGO if r.search(todo_cliente)), "")
     comprobante = bool(RE_COMPROBANTE.search(todo_cliente))
     bot_listo = any(m.get("fromAI") and RE_LISTO_BOT.search(m.get("text") or "") for m in despues)
 
     if RE_PERDIDO.search(" ".join(textos_cliente[-3:])):
         etapa = "Perdido"
-    elif comprobante or (cantidad and direccion and (pago or bot_listo)):
+    elif comprobante or bot_listo and cantidad or (cantidad and direccion and pago):
         etapa = "GestionarPedido"
     elif cantidad:
         etapa = "Pedido"
@@ -126,7 +128,7 @@ def analizar(contacto, mensajes):
         etapa = "Conversaciones"
 
     faltan = [n for n, v in (("cantidad", cantidad), ("talla", talla), ("dirección", direccion),
-                             ("teléfono", telefono), ("medio de pago", pago)) if not v]
+                             ("teléfono", telefono), ("cédula", cedula), ("medio de pago", pago)) if not v]
     if cantidad > 6:
         faltan.append("cotización especial (más de 6 / posible mayorista)")
     precio_txt = f"${total:,}".replace(",", ".") if total else "por cotizar"

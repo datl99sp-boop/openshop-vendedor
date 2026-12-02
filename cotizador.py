@@ -44,8 +44,12 @@ def armar_mensaje(producto, talla, n, total, tiene_direccion):
     if tiene_direccion:
         lineas.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
     else:
-        lineas.append(f"Para {'enviártelas' if n > 1 else 'enviártela'}, pásame:\nNombre completo:\nTeléfono:\nDirección:\nCiudad:")
-        lineas.append("¿Pagas al recibir o por transferencia (5 % de descuento)?")
+        lineas.append(f"Para {'enviártelas' if n > 1 else 'enviártela'} de una vez, pásame estos datos:\n"
+                      "Nombre completo:\nCédula:\nTeléfono:\nDirección (con barrio):\nCiudad o municipio:")
+        lineas.append("¿Cómo prefieres pagar?\n"
+                      "1️⃣ Al recibir (contraentrega)\n"
+                      f"2️⃣ Transferencia: 5 % de descuento, te queda en {pesos(round(total * 0.95))}\n"
+                      "3️⃣ Addi  4️⃣ Sistecrédito  5️⃣ Link de pago")
     return "\n".join(lineas)
 
 
