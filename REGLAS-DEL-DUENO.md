@@ -9,7 +9,8 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Pantalonetas playeras (S, M, L, XL, XXL; jean 30=S 32=M 34=L 36=XL 38=XXL): 1 $89.900 · 2 $129.900 · 3 $159.900 · 4 $199.900 · 5 $239.900 · 6 $279.900.
 - Nombres de combos: 1 Individual · 2 Dúo · 3 Trío ⭐ Mejor opción · 4 Pack Ahorro · 5 Pack Súper Ahorro · 6 Pack Máximo Ahorro.
 - Promo mixta (hasta 6 prendas): la colección con más prendas paga su combo; cada prenda de la otra vale lo que costaría la siguiente unidad en su propia tabla. Ej.: 3 camisetas + 1 pantaloneta = $229.900.
-- Venta cruzada: con 3+ prendas de una colección, ofrecer una prenda de la otra al precio de la siguiente unidad (normalmente $40.000), una sola vez.
+- Venta cruzada: con 3+ prendas de una colección, ofrecer una prenda de la otra al precio de la siguiente unidad en SU tabla (3 pantalonetas → la camiseta vale como la 4.ª camiseta: $229.900 − $189.900 = $40.000), una sola vez, ofreciendo el catálogo y preguntando su talla en esa colección (nunca «¿Te la agrego?» sin que haya visto diseños).
+- El cotizador no interviene si un asesor ya escribió en el chat después de las fotos.
 - Por mayor: solo camisetas desde 7 → $45.000 c/u; solo pantalonetas desde 7 → $38.000 c/u; mezclado mínimo 8 prendas. Mezclado de 7 = invitar a sumar 1. Atender al mayorista en el mismo chat; la línea mayorista es opcional. Envío y pago de pedidos por mayor: los confirma el asesor.
 - Envío gratis a toda Colombia, pago al recibir; transferencia con 5 % de descuento; también Addi, Sistecrédito y link de pago.
 - Tienda web 24/7 para todo lo demás: https://openshopcol.com (polos, jeans, camisas, bermudas, gorras, SALE).
