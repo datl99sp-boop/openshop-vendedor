@@ -29,45 +29,45 @@ def saliente(m):
     return bool(m.get("fromAI") or m.get("fromMe"))
 
 
+VALOR = ("🚚 Envío totalmente gratis a cualquier parte del país\n"
+         "💵 Pagas al recibir o con el medio de pago que prefieras\n"
+         "🛡️ Garantía extendida por defectos de fábrica")
+
+
 def armar_mensaje(producto, talla, n, total, tiene_direccion):
+    """Devuelve la cotización en varias porciones cortas (cada una se envía como un mensaje aparte)."""
     uno, varios = NOMBRES[producto]
-    if n >= promos.MAYOR_DESDE:
-        return mensaje_mayor(producto, talla, n, total, tiene_direccion)
-    combo = promos.NOMBRES_COMBO.get(n, "")
     talla_txt = f" talla {talla}" if talla else ""
-    lineas = []
+    partes = []
     if n == 1:
-        lineas.append(f"¡Buena elección! 🔥 Tu {uno}{talla_txt} te queda en {pesos(total)}, "
-                      "con envío gratis a toda Colombia y pagas al recibir.")
-        lineas.append(f"Dato: con el Trío ⭐ te quedan en {pesos(round(COMBO3[producto] / 3))} c/u 😉")
+        partes.append(f"¡Buena elección! 🔥 Tu {uno}{talla_txt} te queda en {pesos(total)}")
     else:
-        lineas.append(f"¡Buena elección! 🔥 Tus {n} {varios}{talla_txt} quedan en el combo {combo}: "
-                      f"{pesos(total)} ({pesos(round(total / n))} c/u), con envío gratis a toda Colombia y pagas al recibir.")
-        if n == 2:
-            lineas.append(f"Por solo {pesos(COMBO3[producto] - total)} más te llevas la tercera y pasas al Trío ⭐ 😉")
+        partes.append(f"¡Buena elección! 🔥 Tus {n} {varios}{talla_txt} quedan en el combo "
+                      f"{promos.NOMBRES_COMBO.get(n, '')}: {pesos(total)} ({pesos(round(total / n))} c/u)")
+    partes.append(VALOR)
+    if n == 1:
+        partes.append(f"Dato: con el Trío ⭐ te quedan en {pesos(round(COMBO3[producto] / 3))} c/u 😉")
+    elif n == 2:
+        partes.append(f"Por solo {pesos(COMBO3[producto] - total)} más te llevas la tercera y pasas al Trío ⭐ 😉")
     cruzada = promos.oferta_cruzada(producto, n)
     if cruzada and n >= 3:
         otro, valor = cruzada
-        lineas.append(f"🎁 Y por tu compra, puedes sumar una {promos.OTRO[producto][:-1]} por solo {pesos(valor)} "
-                      f"(precio especial de combo). Si quieres, te comparto el catálogo de {promos.OTRO[producto]}: "
-                      f"¿qué talla usas en {promos.OTRO[producto]}? 😉")
+        partes.append(f"🎁 Y por tu compra, puedes sumar una {otro[:-1]} por solo {pesos(valor)}. "
+                      f"¿Te comparto el catálogo de {otro}? Dime tu talla 😉")
     if tiene_direccion:
-        lineas.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
+        partes.append("Listo, voy a revisar disponibilidad en bodega y ya te confirmo 🙌")
     else:
-        lineas.append(f"Para {'enviártelas' if n > 1 else 'enviártela'} de una vez, pásame estos datos:\n"
-                      "Nombre completo:\nCédula:\nTeléfono:\nDirección (con barrio):\nCiudad o municipio:")
-        lineas.append("¿Cómo prefieres pagar?\n"
-                      "1️⃣ Al recibir (contraentrega)\n"
-                      f"2️⃣ Transferencia: 5 % de descuento, te queda en {pesos(round(total * 0.95))}\n"
-                      "3️⃣ Addi  4️⃣ Sistecrédito  5️⃣ Link de pago")
-    return "\n\n".join(lineas)
+        partes.append(f"Para {'enviártelas' if n > 1 else 'enviártela'} de una vez, pásame:\n"
+                      "Nombre completo\nCédula\nTeléfono\nDirección (con barrio)\nCiudad")
+    return partes
 
 
 def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     _, varios = NOMBRES[producto]
     unidad = promos.MAYOR[producto]
     otro = promos.OTRO[producto]
-    lineas = [f"¡Excelente! 🔥 Con {n} {varios} ya entras a precio por mayor: {pesos(unidad)} c/u → {pesos(total)}.",
+    lineas = [f"¡Excelente! 🔥 Con {n} {varios} ya entras a precio por mayor: {pesos(unidad)} c/u → {pesos(total)}",
+              "🛡️ Garantía extendida por defectos de fábrica y todos los medios de pago",
               f"Puedes combinar diseños y tallas. Y si mezclas con {otro} (mínimo 8 prendas entre las dos), "
               f"las {otro} te quedan a {pesos(promos.MAYOR[otro])} c/u. Es una muy buena inversión para emprender "
               "o para surtir a toda la familia ahorrando 💼",
@@ -75,11 +75,13 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     if not tiene_direccion:
         lineas.append("Y pásame: Nombre completo, Cédula, Teléfono, Dirección (con barrio) y Ciudad, "
                       "y te confirmo el envío y la forma de pago 🙌")
-    return "\n\n".join(lineas)
+    return lineas
 
 
 RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
-                        r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop)")
+                        r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop|"
+                        r"🚚 Envío totalmente gratis|🎁 Y por tu compra|Para enviárte|Dato: con el Trío|Por solo \$|"
+                        r"🛡️ Garantía extendida|Listo, voy a revisar disponibilidad|Y pásame: Nombre)")
 
 
 def es_del_sistema(m):
@@ -165,7 +167,7 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
         return None, "ya cotizado"
     i_ult = msgs.index(ultima)
     if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < ASESOR_ACTIVO_S
-           and not re.match(r"(Diseño \d+|¡Buena elección|¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos)", m.get("text") or "")
+           and not es_del_sistema(m)
            for m in msgs):
         return None, "asesor atendiendo"
     texto_cliente = " ".join((m.get("text") or m.get("transcription") or "") for m in despues if not saliente(m))
@@ -188,9 +190,16 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
 
 
 def enviar(tel, texto, contacto):
-    """Envía por WhatsApp y, si Logichat apagara la IA del chat por el envío, la vuelve a encender."""
-    st, r = logichat.request("POST", f"/cliente/meta/send/{tel}", {"to": tel, "text": texto})
-    ok = st == 200 and isinstance(r, dict) and r.get("ok", True) and not r.get("windowClosed")
+    """Envía por WhatsApp (una o varias porciones cortas) y, si Logichat apagara la IA del chat, la vuelve a encender."""
+    partes = texto if isinstance(texto, list) else [texto]
+    ok, st = True, 200
+    for i, parte in enumerate(partes):
+        st, r = logichat.request("POST", f"/cliente/meta/send/{tel}", {"to": tel, "text": parte})
+        ok = ok and st == 200 and isinstance(r, dict) and r.get("ok", True) and not r.get("windowClosed")
+        if not ok:
+            break
+        if i < len(partes) - 1:
+            time.sleep(1.5)
     if ok and not contacto.get("iaDisabled"):
         _, data = logichat.request("GET", "/cliente/data")
         ahora_c = (data.get("crm_contacts", {}) if isinstance(data, dict) else {}).get(tel, {})

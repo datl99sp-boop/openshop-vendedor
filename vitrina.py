@@ -137,7 +137,7 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     if ahora - max(ts_ult, estado.get("vitpend:" + tel, 0)) / 1000 > 3 * 3600:
         return None
     if any(m.get("fromMe") and not m.get("fromAI") and ahora - (m.get("ts") or 0) / 1000 < 1800
-           and not re.match(r"Diseño \d+$", m.get("text") or "") for m in msgs):
+           and not __import__("cotizador").es_del_sistema(m) for m in msgs):
         return None
     producto, talla = "", ""
     for m in msgs:
