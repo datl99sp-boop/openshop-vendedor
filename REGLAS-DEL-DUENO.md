@@ -40,6 +40,11 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Cierre: Nombre, Cédula, Teléfono, Dirección (con barrio), Ciudad + medio de pago → resumen «Tu pedido quedó registrado».
 - Tono humano colombiano, cálido, sin presionar; ángulos: ahorro, cero riesgo, calidad, temporada, regalo, emprender.
 
+## Qué es una venta
+- Venta = el cliente mandó sus datos de envío completos (dirección + teléfono o cédula, o un mensaje con nombre/cédula/teléfono/dirección/ciudad). «La gente no manda datos privados porque sí: los manda porque ya quiere que le envíen.»
+- Si el chat sigue en Conversaciones/Lead/Pedido/Perdido (por ejemplo, porque al asesor se le pasó moverlo), el sistema lo mueve solo a «GestionarPedido», con valor, asesor de pedidos y nota «💰 VENTA (datos completos)». Esa etapa ya cuenta como venta y se reporta a Meta.
+- Para saber cuántas ventas van: contar los chats en GestionarPedido / Pagado / Despacho / Tránsito / Entregado / Liquidado del día.
+
 ## Chats no leídos
 - Logichat marca un chat como leído cuando se abre por la API y no permite desmarcarlo. Por eso: el CRM no abre chats con mensajes sin leer, y si el cotizador o la vitrina abren uno, le ponen la etiqueta «👀 Por revisar» para que el asesor lo revise y la quite.
 
@@ -48,6 +53,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Vitrina: todas las fotos de la talla desde Drive cuando las piden.
 - CRM: etapas Lead → Pedido (al cotizar) → GestionarPedido, etiquetas, valor y nota para el asesor.
 - Despacho: al pasar a «Despacho», el pedido y sus fotos se envían al WhatsApp de bodega.
+- Venta por datos completos: chat con datos → GestionarPedido (`ventas_datos.py`).
 - Ventas a Meta: cada venta confirmada se reporta a Meta (pixel «compra», API de Conversiones).
 - Seguimientos de Logichat: Lead 1 h / 3 h / 20 h; Pedido 1 h / 6 h / 22 h.
 - Autorrevisión: `autorrevision.py` encuentra errores del bot, el embudo y las ventas calientes sin cerrar.

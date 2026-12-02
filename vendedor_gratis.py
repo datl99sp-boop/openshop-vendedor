@@ -27,6 +27,7 @@ import promos
 import despacho
 import vitrina
 import ventas_meta
+import ventas_datos
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -300,6 +301,13 @@ def ronda_cotizar(args, estado):
         contacto = {**conv, **crm.get(tel, {})}
         if conv.get("unread") and args.modo == "sombra":
             marcar_por_revisar(tel, contacto)
+        if tel != despacho.BODEGA:
+            valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
+            if valor is not None:
+                estado["chk:" + tel] = conv.get("lastTs") or 0
+                print(f"{datetime.now():%H:%M:%S} 💰 venta: datos completos → {ventas_datos.ETAPA_VENTA}"
+                      f" (${valor:,})" + ("" if args.cotizar else " (prueba)"))
+                continue
         pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
         if pedido_fotos:
             carpetas, prod, talla, ts_ped = pedido_fotos

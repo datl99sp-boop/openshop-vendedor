@@ -55,7 +55,7 @@ def _enviar(tel, ctwa, valor, cuenta):
         return False, detalle.replace(CAPI_TOKEN, "***") if CAPI_TOKEN else detalle
 
 ETAPAS_VENTA = {e.strip() for e in os.environ.get(
-    "VENTA_ETAPAS", "Despacho,Pagado,Transito,Entregado,Liquidado").split(",")}
+    "VENTA_ETAPAS", "GestionarPedido,Despacho,Pagado,Transito,Entregado,Liquidado").split(",")}
 
 
 def ya_reportada(contacto):
