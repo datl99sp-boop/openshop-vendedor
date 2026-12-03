@@ -34,8 +34,10 @@ VALOR = ("🚚 Envío totalmente gratis a cualquier parte del país\n"
          "🛡️ Garantía extendida por defectos de fábrica")
 
 
-def armar_mensaje(producto, talla, n, total, tiene_direccion):
-    """Devuelve la cotización en varias porciones cortas (cada una se envía como un mensaje aparte)."""
+def armar_mensaje(producto, talla, n, total, tiene_direccion, corto=False):
+    """Devuelve la cotización en varias porciones cortas (cada una se envía como un mensaje aparte).
+    corto=True (ya se le cotizó en este chat): solo el total nuevo y la confirmación, sin repetir
+    envío, pagos, garantía ni ofertas (regla del dueño: no bombardear; el valor se dice una vez)."""
     uno, varios = NOMBRES[producto]
     talla_txt = f" talla {talla}" if talla else ""
     partes = []
@@ -44,13 +46,18 @@ def armar_mensaje(producto, talla, n, total, tiene_direccion):
     else:
         partes.append(f"¡Buena elección! 🔥 Tus {n} {varios}{talla_txt} quedan en el combo "
                       f"{promos.NOMBRES_COMBO.get(n, '')}: {pesos(total)} ({pesos(round(total / n))} c/u)")
-    partes.append(VALOR)
-    if n == 1:
+    if corto:
+        partes[0] = partes[0].replace("¡Buena elección! 🔥 ", "¡Listo! ")
+    else:
+        partes.append(VALOR)
+    if corto:
+        pass
+    elif n == 1:
         partes.append(f"Dato: con el Trío ⭐ te quedan en {pesos(round(COMBO3[producto] / 3))} c/u 😉")
     elif n == 2:
         partes.append(f"Por solo {pesos(COMBO3[producto] - total)} más te llevas la tercera y pasas al Trío ⭐ 😉")
     cruzada = promos.oferta_cruzada(producto, n)
-    if cruzada and n >= 3:
+    if cruzada and n >= 3 and not corto:
         otro, valor = cruzada
         partes.append(f"🎁 Y por tu compra, puedes sumar una {otro[:-1]} por solo {pesos(valor)}. "
                       f"¿Te comparto el catálogo de {otro}? Dime tu talla 😉")
@@ -81,7 +88,7 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     return lineas
 
 
-RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
+RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|¡Listo! Tus? |¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
                         r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop|"
                         r"🚚 Envío totalmente gratis|🎁 Y por tu compra|Para enviárte|Dato: con el Trío|Por solo \$|"
                         r"🛡️ Garantía extendida|Listo, voy a revisar disponibilidad|Y pásame: Nombre|¿Confirmamos esta|¿En qué talla l)")
@@ -91,6 +98,13 @@ def es_del_sistema(m):
     """Mensajes enviados por este sistema (no por una persona)."""
     return bool(RE_SISTEMA.match(m.get("text") or "")) or (m.get("type") == "image" and m.get("fromMe")
                                                             and re.match(r"Diseño \d+", m.get("text") or ""))
+
+
+def ya_cotizado(msgs, horas=24):
+    """¿El sistema ya le mandó una cotización completa en este chat en las últimas horas?"""
+    limite = (time.time() - horas * 3600) * 1000
+    return any(saliente(m) and (m.get("ts") or 0) > limite and re.match(r"¡Buena elección! 🔥 Tus? ", m.get("text") or "")
+               for m in msgs)
 
 
 def _sin_reenvios(fotos):
@@ -137,7 +151,7 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
                 tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                                 for m in msgs if not saliente(m))
                 estado[clave_v] = 1
-                return armar_mensaje(vit["producto"], "", n, total, tiene_dir), clave_v
+                return armar_mensaje(vit["producto"], "", n, total, tiene_dir, ya_cotizado(msgs)), clave_v
     i_cat, producto, talla = -1, "", ""
     for i, m in enumerate(msgs):
         if saliente(m):
@@ -151,7 +165,7 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     # La selección actual empieza en el PRIMER catálogo enviado después de la última cotización
     # (el bot a veces reenvía el catálogo después de que el cliente ya mandó sus fotos).
     i_ultima_cot = max((i for i, m in enumerate(msgs) if saliente(m) and re.search(
-        r"(¡Buena elección|te queda[n]? en|qued[oó] registrad)", m.get("text") or "")), default=-1)
+        r"(¡Buena elección|¡Listo! Tus? |te queda[n]? en|qued[oó] registrad)", m.get("text") or "")), default=-1)
     i_inicio = next((i for i, m in enumerate(msgs) if i > i_ultima_cot and saliente(m)
                      and re.search(r"folders/([\w-]+)", m.get("text") or "")), i_cat)
     despues = msgs[min(i_inicio, i_cat) + 1:]
@@ -189,7 +203,7 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
         return None, "ya le cotizaron"
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
-    return armar_mensaje(producto, talla, n, total, tiene_dir), clave
+    return armar_mensaje(producto, talla, n, total, tiene_dir, ya_cotizado(msgs)), clave
 
 
 def enviar(tel, texto, contacto):
