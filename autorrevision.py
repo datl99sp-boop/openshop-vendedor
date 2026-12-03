@@ -115,7 +115,9 @@ def analizar_chat(msgs, desde):
         "catalogo": "drive.google.com" in todo_out,
         "talla": bool(RE_TALLA.search(todo_cli)),
         "fotos": any(x.get("type") == "image" and not saliente(x) for x in msgs),
-        "cotizado": bool(re.search(r"(te queda|te quedan|quedan en el combo)[^\n]*\$", todo_out, re.I)),
+        # Cotizado = un total real; el mensaje del catálogo («3 por $159.900, te quedan en…») no cuenta.
+        "cotizado": any(re.search(r"(te queda|te quedan|quedan en el combo)[^\n]*\$", texto(x), re.I)
+                        and "drive.google.com" not in texto(x) for x in msgs if saliente(x)),
         "datos": bool(RE_DATOS.search(todo_cli)),
         "registrado": bool(RE_REGISTRADO.search(todo_out)),
     }
