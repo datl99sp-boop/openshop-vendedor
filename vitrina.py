@@ -120,10 +120,15 @@ RE_PIDE_FOTOS = re.compile(
     r"(m[aá]nd|man\s*d|env[ií]|p[aá]s|comp[aá]rt|ense[ñn]|mu[eé]str|mostr|regal|reg[aá]l|facilit|regalar)\w*\s*(me|nos)?\s*(unas?\s+|las\s+|los\s+|algunas\s+|m[aá]s\s+)?f+o+t+[oiu]"
     r"|(espero|esperando|y) (las |los )?fot[oi]|quiero ver (las |unas )?fot[oi]|me (regalas|das|pasas|mandas|env[ií]as) (las |unas )?fot[oi]"
     r"|tien(es|en) fotos|hay fotos|ver (las |unas )?fotos|fotos? (por ?fa|por favor|de (los|las) dise)|^\s*fot[oi]\w*\s*[?!.]*\s*$"
-    r"|no (me )?(abre|carga|sirve|funciona|deja)\b|no puedo (abrir|ver) (el )?(link|enlace|cat[aá]logo)",
+    r"|no (me )?(abre|carga|sirve|funciona|deja)\b|no puedo (abrir|ver) (el )?(link|enlace|cat[aá]logo)"
+    # Regla del dueño: si pide las fotos, se le mandan TODAS las de su talla. Más formas de pedirlas:
+    r"|quiero (ver )?(las |unas )?(fotos|im[aá]genes)|fotos? de (la talla|talla|las (camisetas|pantalonetas|[sml]|xl|xxl)\b|los dise)"
+    r"|(m[aá]nd|env[ií]|p[aá]s|reg[aá]l|comp[aá]rt|mostr|mu[eé]str)\w*\s*(me|nos)?\s*(las |unas |los )?im[aá]gen"
+    r"|tien\w* (fotos|im[aá]genes)|no tengo drive|no (me )?(abre|sale) (el )?drive"
+    r"|(m[aá]nd|env[ií]|p[aá]s|mostr|mu[eé]str)\w*.{0,30}\bpor (aqu[ií]|ac[aá]|(el |este )?(chat|whats\w*))",
     re.I)
 # El cliente avisa que ÉL ya mandó fotos (no está pidiendo): no se dispara la vitrina.
-RE_YA_MANDE = re.compile(r"(te |ya )?(mand[eé]|envi[eé]|pas[eé])\s+(las |unas )?fotos|ya te (las )?(mand|envi)", re.I)
+RE_YA_MANDE = re.compile(r"\b(ya|te|le)\s+(las\s+|unas\s+)?(mand[eéo]|env[ií][eéo]|pas[eéo])\w*\s+(las |unas )?fotos|\b(mandé|envié|pasé)\s+(las |unas )?fotos|ya te (las )?(mand|envi)|\bte (las )?(mando|env[ií]o|paso)\b", re.I)
 
 
 def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
