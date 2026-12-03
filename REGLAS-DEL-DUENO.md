@@ -32,6 +32,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Catálogo del producto que pidió el CLIENTE (sus palabras o el anuncio), nunca guiarse por nuestras promociones; si no está claro, preguntar.
 - Respuesta corta a una promoción («¿cuáles son?», «sí», «dale») = enviar el catálogo de inmediato.
 - Fotos: SEGUNDA OPCIÓN. El bot nunca ofrece fotos por su cuenta (lo normal: catálogo + captura). Solo si pide fotos o el link no abre, preguntar talla; el sistema envía TODAS las fotos de su talla desde el Drive del día, numeradas. El bot nunca escribe listas «Diseño 1, 2…», nunca dice «ya tengo tus fotos» si no las hay, nunca pide hashtags.
+- **Video y videollamada: siempre SÍ** (Bloque 27). Si pide video: que escoja sus prendas y mande captura; se las separamos, le confirmamos y le grabamos el video de esas mismas para que vea que todo esté a su gusto y con la calidad que espera. También se puede programar una videollamada para ver las prendas en tiempo real. Nunca «no puedo garantizar un video»; no prometer hora exacta. El sistema deja nota «🎥 PIDIÓ VIDEO/VIDEOLLAMADA» y la etiqueta «👀 Por revisar» para que el asesor lo haga.
 - Mensajes enredados («Man de mefoto») se interpretan por intención.
 - Si el cliente ya eligió («me gustaron estas», «esta me gustó», fotos, «la verde y la azul»), NUNCA se reenvía el catálogo ni se pregunta «¿cuántas?»: «esta/esa» = 1, «estas/esas» = las fotos enviadas. El bot dice «¡Buena elección! 🔥 Ya te confirmo el total» y el sistema cotiza.
 - Calidad «1.1», «AAA», «réplica», «¿originales?»: es pregunta de calidad → «tipo original», importado del Perú, algodón peruano 220 g, marquillas tejidas, detalles, garantía y cambio de talla. Nunca afirmar marca auténtica. Nunca tomar «1.1» como número de diseño.
@@ -60,6 +61,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Vitrina: todas las fotos de la talla desde Drive cuando las piden. Mientras se envían, el bot de ese chat se apaga (para que no invente listas) y se vuelve a prender al terminar. Las fotos y el CRM corren en segundo plano para que nada frene las respuestas.
 - CRM: etapas Lead → Pedido (al cotizar) → GestionarPedido, etiquetas, valor y nota para el asesor.
 - Despacho: al pasar a «Despacho», el pedido y sus fotos se envían al WhatsApp de bodega.
+- Aviso de video: cliente que pide video o videollamada → nota y «👀 Por revisar» para el asesor.
 - Venta por datos completos: chat con datos → GestionarPedido (`ventas_datos.py`).
 - Ventas a Meta: cada venta confirmada se reporta a Meta (pixel «compra», API de Conversiones).
 - Seguimientos de Logichat: Lead 1 h / 3 h / 20 h; Pedido 1 h / 6 h / 22 h.

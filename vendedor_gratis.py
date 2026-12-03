@@ -256,6 +256,33 @@ def marcar_por_revisar(tel, contacto):
     contacto["labels"] = labs
 
 
+RE_VIDEO = re.compile(r"\bv[ií]deos?\b|videollamad|video ?llamad", re.I)
+
+
+def avisar_video(tel, contacto, msgs, estado, enviar=True):
+    """El cliente pidió video o videollamada de las prendas (regla del dueño: siempre sí). Como lo hace una
+    persona, se deja nota y la etiqueta «👀 Por revisar» para que el asesor grabe el video o la programe."""
+    ya = estado.get("video:" + tel, 0)
+    pide = [m for m in msgs if not (m.get("fromAI") or m.get("fromMe")) and (m.get("ts") or 0) > ya
+            and time.time() - (m.get("ts") or 0) / 1000 < 6 * 3600
+            and RE_VIDEO.search(m.get("text") or m.get("transcription") or "")]
+    if not pide:
+        return False
+    estado["video:" + tel] = pide[-1].get("ts") or 0
+    if not enviar:
+        return True
+    llamada = any(re.search(r"llamad", m.get("text") or m.get("transcription") or "", re.I) for m in pide)
+    hora = time.strftime("%d/%m %H:%M", time.localtime((pide[-1].get("ts") or 0) / 1000))
+    nota = (f"🎥 PIDIÓ {'VIDEOLLAMADA' if llamada else 'VIDEO'} {hora}: "
+            + ("programar la videollamada para mostrarle las prendas en vivo." if llamada
+               else "separar sus prendas y grabarle el video de esas mismas."))
+    campos = {"notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip(), "updatedAt": int(time.time() * 1000)}
+    logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+    contacto["notes"] = campos["notes"]
+    marcar_por_revisar(tel, contacto)
+    return True
+
+
 _POOL_VITRINA = ThreadPoolExecutor(max_workers=2)
 _HILOS_VITRINA = []
 
@@ -328,6 +355,8 @@ def ronda_cotizar(args, estado):
         contacto = {**conv, **crm.get(tel, {})}
         if conv.get("unread") and args.modo == "sombra":
             marcar_por_revisar(tel, contacto)
+        if tel != despacho.BODEGA and avisar_video(tel, contacto, msgs, estado, enviar=args.cotizar):
+            print(f"{datetime.now():%H:%M:%S} 🎥 pidió video/videollamada → nota para el asesor")
         if tel != despacho.BODEGA:
             valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
             if valor is not None:
