@@ -312,7 +312,9 @@ def avisar_pago(tel, contacto, msgs, estado, enviar=True):
     if not enviar:
         return True
     hora = time.strftime("%d/%m %H:%M", time.localtime(ts / 1000))
-    nota = f"💳 ELIGIÓ PAGO POR {medio} {hora}: enviarle los datos para pagar y confirmar el pedido."
+    accion = ("verificar el comprobante en la cuenta antes de despachar." if medio.startswith("TRANSF")
+              else "enviarle el link/los datos para pagar y confirmar el pedido.")
+    nota = f"💳 ELIGIÓ PAGO POR {medio} {hora}: {accion}"
     campos = {"notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip(), "updatedAt": int(time.time() * 1000)}
     logichat.request("PATCH", f"/api/contacts/{tel}", campos)
     contacto["notes"] = campos["notes"]
