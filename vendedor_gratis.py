@@ -283,6 +283,43 @@ def avisar_video(tel, contacto, msgs, estado, enviar=True):
     return True
 
 
+RE_PAGO = re.compile(r"transferen|\baddi\b|sistecr|link( de pago)?|\bnequi\b|daviplata|bancolombia|tarjeta|\bpse\b", re.I)
+NOMBRE_PAGO = [("transferen|nequi|daviplata|bancolombia|pse", "TRANSFERENCIA (5 % de descuento)"), ("addi", "ADDI"),
+               ("sistecr", "SISTECRÉDITO"), ("link|tarjeta", "LINK DE PAGO")]
+OPCION_PAGO = {"2": "TRANSFERENCIA (5 % de descuento)", "3": "ADDI O SISTECRÉDITO", "4": "LINK DE PAGO"}
+
+
+def avisar_pago(tel, contacto, msgs, estado, enviar=True):
+    """Cierre: el cliente eligió un medio de pago que necesita a una persona (cuenta, Addi, link). El bot no
+    inventa cuentas ni links: se deja nota y «👀 Por revisar» para que el asesor envíe los datos de pago."""
+    ya = estado.get("pago:" + tel, 0)
+    medio, ts = "", 0
+    for i, m in enumerate(msgs):
+        if m.get("fromAI") or m.get("fromMe") or (m.get("ts") or 0) <= ya:
+            continue
+        if time.time() - (m.get("ts") or 0) / 1000 > 6 * 3600:
+            continue
+        t = (m.get("text") or m.get("transcription") or "").strip()
+        previo = next((x for x in reversed(msgs[:i]) if x.get("fromAI") or x.get("fromMe")), {})
+        if re.fullmatch(r"[234]\W*", t) and "pagar" in (previo.get("text") or "").lower():
+            medio, ts = OPCION_PAGO[t[0]], m.get("ts") or 0
+        elif RE_PAGO.search(t) and any("$" in (x.get("text") or "") for x in msgs[:i] if x.get("fromAI") or x.get("fromMe")):
+            medio = next(n for r, n in NOMBRE_PAGO if re.search(r, t, re.I))
+            ts = m.get("ts") or 0
+    if not medio:
+        return False
+    estado["pago:" + tel] = ts
+    if not enviar:
+        return True
+    hora = time.strftime("%d/%m %H:%M", time.localtime(ts / 1000))
+    nota = f"💳 ELIGIÓ PAGO POR {medio} {hora}: enviarle los datos para pagar y confirmar el pedido."
+    campos = {"notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip(), "updatedAt": int(time.time() * 1000)}
+    logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+    contacto["notes"] = campos["notes"]
+    marcar_por_revisar(tel, contacto)
+    return True
+
+
 _POOL_VITRINA = ThreadPoolExecutor(max_workers=2)
 _HILOS_VITRINA = []
 
@@ -357,6 +394,8 @@ def ronda_cotizar(args, estado):
             marcar_por_revisar(tel, contacto)
         if tel != despacho.BODEGA and avisar_video(tel, contacto, msgs, estado, enviar=args.cotizar):
             print(f"{datetime.now():%H:%M:%S} 🎥 pidió video/videollamada → nota para el asesor")
+        if tel != despacho.BODEGA and avisar_pago(tel, contacto, msgs, estado, enviar=args.cotizar):
+            print(f"{datetime.now():%H:%M:%S} 💳 eligió pago que hace el asesor → nota y «Por revisar»")
         if tel != despacho.BODEGA:
             valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
             if valor is not None:

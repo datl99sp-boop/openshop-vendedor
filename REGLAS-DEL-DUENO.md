@@ -45,6 +45,11 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - **Promo = solo camisetas estampadas** (Bloque 28): ninguna es bordada ni de textura y el logo no es bordado. Si preguntan por bordados, texturas u otras prendas → https://openshopcol.com (allí ven todo), aclarando que la promo aplica solo a las referencias del catálogo, todas estampadas.
 - Otras prendas (manga larga, polos, jeans, buzos, gorras…): mandar https://openshopcol.com (tienda 24/7) y ofrecer el Trío.
 - Cierre: Nombre, Cédula, Teléfono, Dirección (con barrio), Ciudad + medio de pago → resumen «Tu pedido quedó registrado».
+- **Cierre paso a paso** (Bloque 29, pedido del dueño el 2/12: cerrar todas las ventas): con el total ya dado, nunca se vuelve atrás (ni catálogo, ni tabla, ni «¿cuántas?»).
+  1. Cualquier «sí» (o datos enviados) → pedir los datos en un mensaje para llenar (Nombre, Cédula, Teléfono, Dirección con barrio, Ciudad); si falta uno, pedir solo ese.
+  2. Datos completos → «¿Cómo prefieres pagar?» 1️⃣ contraentrega 2️⃣ transferencia con 5 % (valor ya calculado) 3️⃣ Addi o Sistecrédito 4️⃣ link de pago.
+  3. Resumen «✅ Tu pedido quedó registrado» con datos reales. Contraentrega = venta cerrada. Transferencia/Addi/Sistecrédito/link: «En un momento te envío los datos para el pago»; el sistema deja nota «💳 ELIGIÓ PAGO POR …» y «👀 Por revisar» para que el asesor los envíe. El bot nunca inventa cuentas ni links.
+- Pendiente del dueño: los datos de la cuenta para transferencia y el link de pago los pone el dueño (Claude no escribe datos bancarios).
 - Tono humano colombiano, cálido, sin presionar; ángulos: ahorro, cero riesgo, calidad, temporada, regalo, emprender.
 - **Dejar pensar al cliente** (Bloque 26): una idea y una pregunta por mensaje; después del catálogo se espera la respuesta; el primer mensaje no lleva más que catálogo + promo + talla; nunca se piden datos a quien no ha elegido diseños («¿Pudiste ver los diseños? ¿Cuáles te gustaron?»); «lo voy a pensar» se respeta sin insistir; nunca dos mensajes seguidos del bot sin respuesta del cliente.
 - Recordatorios masivos: «faltan tus datos» solo a clientes con cotización real (la promo del catálogo no cuenta como cotización).
@@ -63,6 +68,7 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - Vitrina: todas las fotos de la talla desde Drive cuando las piden. Mientras se envían, el bot de ese chat se apaga (para que no invente listas) y se vuelve a prender al terminar. Las fotos y el CRM corren en segundo plano para que nada frene las respuestas.
 - CRM: etapas Lead → Pedido (al cotizar) → GestionarPedido, etiquetas, valor y nota para el asesor.
 - Despacho: al pasar a «Despacho», el pedido y sus fotos se envían al WhatsApp de bodega.
+- Aviso de pago: cliente que elige transferencia, Addi, Sistecrédito o link → nota «💳» y «👀 Por revisar».
 - Aviso de video: cliente que pide video o videollamada → nota y «👀 Por revisar» para el asesor.
 - Venta por datos completos: chat con datos → GestionarPedido (`ventas_datos.py`).
 - Ventas a Meta: cada venta confirmada se reporta a Meta (pixel «compra», API de Conversiones).
