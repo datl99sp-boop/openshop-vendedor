@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 RE_PRECIO = re.compile(r"\$\s?\d{2,3}[.,]\d{3}")
 RE_DATOS = re.compile(r"(calle|carrera|cra|cll|kr|barrio|#\s*\d|manzana|mz|apto|c\.?c\.?\s*\d|c[eé]dula)", re.I)
 RE_REGISTRADO = re.compile(r"qued[oó] registrad", re.I)
+RE_TALLA_CLARA = re.compile(r"\btalla\s*(s|m|l|xl|xxl|2xl)\b|^\s*(s|m|l|xl|xxl|2xl)\s*$|\b(2xl|xxl)\b|\b(28|30|32|34|36|38)\s*(de jean)?\s*$", re.I | re.M)
 RE_TALLA = re.compile(r"\b(talla\s*)?(s|m|l|xl|xxl|2xl|30|32|34|36|38)\b", re.I)
 
 ERRORES = {
@@ -37,6 +38,10 @@ ERRORES = {
     "seis_a_precio_mayor": "Cotizó media docena a precio por mayor (por mayor es desde 7)",
     "datos_antes_del_total": "Pidió los datos de envío antes de decir el total",
     "mayorista_sin_precios": "Al mayorista le mandó solo los enlaces, sin precios",
+    "respuesta_doble": "Mandó dos respuestas seguidas en menos de 1 minuto",
+    "bienvenida_repetida": "Repitió la bienvenida con el enlace general",
+    "repregunta_talla": "Preguntó la talla cuando el cliente ya la había dicho",
+    "mensaje_largo": "Mensaje de más de 450 caracteres",
 }
 
 
@@ -66,6 +71,16 @@ def analizar_chat(msgs, desde):
             tl = t.lower()
             if ("bienvenido" in tl or "en qué podemos ayudarte" in tl) and hubo_antes:
                 errores.append(("saludo_repetido", t))
+            prev = msgs[i - 1] if i else {}
+            if es_bot(prev) and (m.get("ts") or 0) - (prev.get("ts") or 0) < 60_000:
+                errores.append(("respuesta_doble", t))
+            if re.search(r"mira todas las (camisetas|pantalonetas) aqu", tl) and \
+                    any(re.search(r"mira todas las (camisetas|pantalonetas) aqu", texto(x).lower()) for x in msgs[:i] if es_bot(x)):
+                errores.append(("bienvenida_repetida", t))
+            if re.search(r"qu[eé] talla usas", tl) and RE_TALLA_CLARA.search(" ".join(texto(x) for x in msgs[:i] if not saliente(x))):
+                errores.append(("repregunta_talla", t))
+            if len(t) > 450:
+                errores.append(("mensaje_largo", t))
             if "bienvenido a openshop" in tl:
                 errores.append(("marca_mal_escrita", t))
             if re.search(r"#[A-Za-zÁÉÍÓÚáéíóúñ]{4,}", t) and not RE_DATOS.search(t):   # «#3D101» de una dirección no es hashtag
