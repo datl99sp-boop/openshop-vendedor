@@ -83,3 +83,5 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 ## Pendientes de confirmar con el dueño
 - Envío gratis y pago al recibir en pedidos por mayor.
 - Códigos B/L en los nombres de las fotos del Drive (¿inventario por bodega/local?).
+- **Semáforo automático del asesor (03/12)**: el asesor ya no quita etiquetas a mano. `revision.py` deja «👀 Por revisar» SOLO en chats que necesitan a una persona (datos de envío, pago, video, pide asesor/reclamo, mayorista, el bot lo pasó, cliente esperando +15 min) y la quita sola cuando el asesor escribe en el chat o tras 48 h sin movimiento. Los chats sin leer siguen siendo el aviso de Logichat. Limpieza inicial: de 554 etiquetas quedaron 50 (respaldo local en `estado/`).
+- **Autorrevisión 03/12 noche**: después del Bloque 34 (48 chats): respuestas dobles 1 (antes 22 en el día), bienvenida repetida 0, datos antes del total 0, mayorista sin precios 0. Lo que queda doble es cuando el cliente manda 2–3 mensajes en segundos (límite de Logichat).

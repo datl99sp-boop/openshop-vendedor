@@ -30,6 +30,7 @@ import despacho
 import vitrina
 import ventas_meta
 import ventas_datos
+import revision
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -184,6 +185,10 @@ def ronda(args, estado):
              and ahora - (c.get("lastTs") or 0) > args.silencio * 60e3
              and not c.get("unread")),   # abrirlo le quitaría el «no leído» al asesor
             key=lambda c: c.get("lastTs") or 0, reverse=True)[: args.max]
+    if args.modo == "sombra" and not args.chat:
+        n = revision.vencidos(convs, crm)
+        if n:
+            print(f"{datetime.now():%H:%M:%S} 👀 quitada «Por revisar» a {n} chats con 48 h sin movimiento")
     os.makedirs(INFORMES, exist_ok=True)
     salida = os.path.join(INFORMES, f"gratis-{datetime.now():%Y-%m-%d}.jsonl")
     print(f"{datetime.now():%H:%M:%S} · {len(candidatos)} chats · modo {args.modo} · sin IA ($0)")
@@ -200,6 +205,8 @@ def ronda(args, estado):
         aplicado = None
         if args.modo == "sombra":
             aplicado = aplicar(tel, contacto, cambios)[0] if "nota" in cambios else aplicar_sin_nota(tel, cambios)
+        if args.modo == "sombra" and tel != despacho.BODEGA:
+            revision.actualizar(tel, contacto, msgs)
         estado[tel] = conv.get("lastTs") or ahora
         if not SILENCIOSO:
           with open(salida, "a") as f:
@@ -392,12 +399,15 @@ def ronda_cotizar(args, estado):
         if st != 200 or not isinstance(msgs, list):
             continue
         contacto = {**conv, **crm.get(tel, {})}
-        if conv.get("unread") and args.modo == "sombra":
-            marcar_por_revisar(tel, contacto)
         if tel != despacho.BODEGA and avisar_video(tel, contacto, msgs, estado, enviar=args.cotizar):
             print(f"{datetime.now():%H:%M:%S} 🎥 pidió video/videollamada → nota para el asesor")
         if tel != despacho.BODEGA and avisar_pago(tel, contacto, msgs, estado, enviar=args.cotizar):
             print(f"{datetime.now():%H:%M:%S} 💳 eligió pago que hace el asesor → nota y «Por revisar»")
+        if tel != despacho.BODEGA and args.modo == "sombra":
+            # Semáforo del asesor: «👀 Por revisar» solo si necesita a una persona; se quita sola cuando el asesor escribe.
+            accion, por = revision.actualizar(tel, contacto, msgs)
+            if accion:
+                print(f"{datetime.now():%H:%M:%S} 👀 {accion} «Por revisar»" + (f" ({por})" if por else ""))
         if tel != despacho.BODEGA:
             valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
             if valor is not None:

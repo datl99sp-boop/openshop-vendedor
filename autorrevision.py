@@ -79,7 +79,7 @@ def analizar_chat(msgs, desde):
                 errores.append(("bienvenida_repetida", t))
             if re.search(r"qu[eé] talla usas", tl) and RE_TALLA_CLARA.search(" ".join(texto(x) for x in msgs[:i] if not saliente(x))):
                 errores.append(("repregunta_talla", t))
-            if len(t) > 450:
+            if len(t) > 450 and "wa.me/573153214048" not in t:   # el de mayorista es largo a propósito (Bloque 32)
                 errores.append(("mensaje_largo", t))
             if "bienvenido a openshop" in tl:
                 errores.append(("marca_mal_escrita", t))
