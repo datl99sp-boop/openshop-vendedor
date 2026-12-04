@@ -18,7 +18,7 @@ ETAPA_VENTA = "GestionarPedido"
 # Solo se mueven chats que están antes de la venta. Las etapas de personas no se tocan.
 ETAPAS_ANTES = {"", "Conversaciones", "Lead", "Pedido", "Perdido"}
 VENTANA_S = 2 * 24 * 3600
-ASESOR = os.environ.get("VENDEDOR_ASESOR", "Fabian")
+ASESOR = os.environ.get("VENDEDOR_ASESOR", "Yasly")
 
 RE_DIRECCION = re.compile(r"\b(calle|cll|cl|carrera|cra|kr|kra|diagonal|dg|transversal|tv|avenida|av|"
                           r"barrio|apto|apartamento|manzana|mz|torre|vereda|conjunto|casa|bloque|sector|"

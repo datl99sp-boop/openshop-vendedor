@@ -6,7 +6,7 @@ from datetime import datetime
 
 import logichat
 
-ASESOR_PEDIDOS = os.environ.get("VENDEDOR_ASESOR", "Fabian")
+ASESOR_PEDIDOS = os.environ.get("VENDEDOR_ASESOR", "Yasly")
 
 # Etapas que el vendedor puede manejar, en orden. Las demás (Pagado, Despacho, Tránsito,
 # Entregado, Liquidado) son de las personas: si el chat ya está ahí, no se toca.
