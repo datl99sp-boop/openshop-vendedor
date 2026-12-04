@@ -33,6 +33,10 @@ ERRORES = {
     "mensaje_sin_pregunta": "Respuesta del bot que no termina con pregunta ni siguiente paso",
     "repite_cuantas": "Preguntó «¿cuántas?» más de una vez",
     "talla_no_manejada_mal": "Pidieron 3XL/4XL y no ofreció la talla más cercana",
+    "precio_transferencia_sin_pedirlo": "Dio el precio con 5 % de transferencia sin que el cliente la eligiera",
+    "seis_a_precio_mayor": "Cotizó media docena a precio por mayor (por mayor es desde 7)",
+    "datos_antes_del_total": "Pidió los datos de envío antes de decir el total",
+    "mayorista_sin_precios": "Al mayorista le mandó solo los enlaces, sin precios",
 }
 
 
@@ -64,7 +68,7 @@ def analizar_chat(msgs, desde):
                 errores.append(("saludo_repetido", t))
             if "bienvenido a openshop" in tl:
                 errores.append(("marca_mal_escrita", t))
-            if re.search(r"#\w{4,}", t):
+            if re.search(r"#[A-Za-zÁÉÍÓÚáéíóúñ]{4,}", t) and not RE_DATOS.search(t):   # «#3D101» de una dirección no es hashtag
                 errores.append(("pide_hashtag", t))
             if len(re.findall(r"dise[ñn]o \d", tl)) >= 3:
                 errores.append(("lista_disenos_falsa", t))
@@ -74,11 +78,22 @@ def analizar_chat(msgs, desde):
                     errores.append(("fotos_inventadas", t))
             if re.search(r"no (contamos|manejamos|tenemos) (con )?(referencias|la marca|esa marca|marcas)", tl):
                 errores.append(("niega_marca", t))
+            if re.search(r"\$\s?(94\.905|142\.405|180\.405|218\.405|256\.405|294\.405|85\.405|123\.405|151\.905|189\.905|227\.905|265\.905)", t) \
+                    and not re.search(r"transferen", " ".join(texto(x) for x in msgs[max(0, i - 4):i]), re.I):
+                errores.append(("precio_transferencia_sin_pedirlo", t))
+            if re.search(r"(media docena|6 (camisetas|pantalonetas|prendas))[^\n]*\$\s?(270\.000|228\.000)", t):
+                errores.append(("seis_a_precio_mayor", t))
+            if re.search(r"nombre completo", tl) and not RE_PRECIO.search(" ".join(texto(x) for x in msgs[:i + 1] if saliente(x) and "drive.google.com" not in texto(x))):
+                errores.append(("datos_antes_del_total", t))
+            if re.search(r"(docena|por mayor)", " ".join(texto(x) for x in msgs[max(0, i - 2):i] if not saliente(x)), re.I) \
+                    and "wa.me/573153214048" in t and not RE_PRECIO.search(t):
+                errores.append(("mayorista_sin_precios", t))
             if re.search(r"¿?cu[aá]ntas (prendas|camisetas|pantalonetas|fueron|elegiste|quieres)", tl):
                 cuantas += 1
                 if cuantas == 2:
                     errores.append(("repite_cuantas", t))
-            if t and "?" not in t and not RE_REGISTRADO.search(t) and len(t) > 25:
+            if t and "?" not in t and not RE_REGISTRADO.search(t) and len(t) > 25 and \
+                    not re.search(r"m[aá]ndame (la )?captura|drive\.google\.com|nombre completo|c[eé]dula:|ciudad:", t, re.I):   # «Mándame captura» ya es el siguiente paso
                 errores.append(("mensaje_sin_pregunta", t))
         if not saliente(m) and reciente:
             tl = t.lower()
@@ -90,7 +105,8 @@ def analizar_chat(msgs, desde):
                 if "xxl" not in resp.lower():
                     errores.append(("talla_no_manejada_mal", t))
             # sin respuesta en 10 min (texto del cliente)
-            if m.get("type") in (None, "text", "chat", "audio") and t:
+            if m.get("type") in (None, "text", "chat", "audio") and t and \
+                    not re.fullmatch(r"(?i)\W*(ok\w*|okey|vale|listo|gracias|mil gracias|muchas gracias|bueno|dale|perfecto|si|sí)\W*", t):
                 sig = next((x for x in msgs[i + 1:] if saliente(x)), None)
                 if (sig is None and time.time() * 1000 - (m.get("ts") or 0) > 600_000) or \
                    (sig and (sig.get("ts") or 0) - (m.get("ts") or 0) > 600_000):
@@ -101,7 +117,8 @@ def analizar_chat(msgs, desde):
             hubo_antes = True
     # fotos sin cotizar
     fotos = [m for m in nuevos if m.get("type") == "image" and not saliente(m)]
-    if fotos:
+    atiende_asesor = any(x.get("fromMe") and not x.get("fromAI") and not re.match(r"(¡Buena elección|¡Listo! Tus?|¡Claro! 📸|Diseño \d|¿Cuáles te gustan)", texto(x)) for x in nuevos)
+    if fotos and not atiende_asesor:   # si un asesor lleva el chat, él cotiza a su ritmo
         ult = fotos[-1]
         cot = [x for x in msgs if saliente(x) and (x.get("ts") or 0) > (ult.get("ts") or 0)
                and (x.get("ts") or 0) - (ult.get("ts") or 0) < 600_000 and RE_PRECIO.search(texto(x))
