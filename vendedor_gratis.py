@@ -185,10 +185,6 @@ def ronda(args, estado):
              and ahora - (c.get("lastTs") or 0) > args.silencio * 60e3
              and not c.get("unread")),   # abrirlo le quitaría el «no leído» al asesor
             key=lambda c: c.get("lastTs") or 0, reverse=True)[: args.max]
-    if args.modo == "sombra" and not args.chat:
-        n = revision.vencidos(convs, crm)
-        if n:
-            print(f"{datetime.now():%H:%M:%S} 👀 quitada «Por revisar» a {n} chats con 48 h sin movimiento")
     os.makedirs(INFORMES, exist_ok=True)
     salida = os.path.join(INFORMES, f"gratis-{datetime.now():%Y-%m-%d}.jsonl")
     print(f"{datetime.now():%H:%M:%S} · {len(candidatos)} chats · modo {args.modo} · sin IA ($0)")
@@ -206,7 +202,7 @@ def ronda(args, estado):
         if args.modo == "sombra":
             aplicado = aplicar(tel, contacto, cambios)[0] if "nota" in cambios else aplicar_sin_nota(tel, cambios)
         if args.modo == "sombra" and tel != despacho.BODEGA:
-            revision.actualizar(tel, contacto, msgs)
+            revision.actualizar(tel, contacto, msgs, estado)
         estado[tel] = conv.get("lastTs") or ahora
         if not SILENCIOSO:
           with open(salida, "a") as f:
@@ -393,6 +389,12 @@ def ronda_cotizar(args, estado):
     if pend_desp:
         despacho.revisar(convs_ok, crm, estado, enviar=args.cotizar,
                          log=lambda t: print(f"{datetime.now():%H:%M:%S} 📦 {t if not SILENCIOSO or 'prueba' not in t else 'prueba'}"))
+    if args.modo == "sombra":
+        # «👀 Por revisar» a todo chat sin leer, ANTES de abrirlo (regla del dueño 04/12).
+        for c in activos:
+            if c.get("unread") and c["from"] != despacho.BODEGA:
+                if revision.sin_abrir(c["from"], {**c, **crm.get(c["from"], {})}, c, estado):
+                    print(f"{datetime.now():%H:%M:%S} 🏷️ {revision.POR_REVISAR} (sin leer)")
     for conv in candidatos:
         tel = conv["from"]
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
@@ -405,9 +407,9 @@ def ronda_cotizar(args, estado):
             print(f"{datetime.now():%H:%M:%S} 💳 eligió pago que hace el asesor → nota y «Por revisar»")
         if tel != despacho.BODEGA and args.modo == "sombra":
             # Semáforo del asesor: «👀 Por revisar» solo si necesita a una persona; se quita sola cuando el asesor escribe.
-            accion, por = revision.actualizar(tel, contacto, msgs)
-            if accion:
-                print(f"{datetime.now():%H:%M:%S} 👀 {accion} «Por revisar»" + (f" ({por})" if por else ""))
+            cambios = revision.actualizar(tel, contacto, msgs, estado)
+            if cambios:
+                print(f"{datetime.now():%H:%M:%S} 🏷️ " + ", ".join(cambios))
         if tel != despacho.BODEGA:
             valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
             if valor is not None:

@@ -88,7 +88,7 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     return lineas
 
 
-RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|¡Listo! Tus? |¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
+RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|Te corrijo 🙏|¡Listo! Tus? |¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
                         r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop|"
                         r"🚚 Envío totalmente gratis|🎁 Y por tu compra|Para enviárte|Dato: con el Trío|Por solo \$|"
                         r"🛡️ Garantía extendida|Listo, voy a revisar disponibilidad|Y pásame: Nombre|¿Confirmamos esta|¿En qué talla l)")
@@ -162,6 +162,9 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
                     i_cat = i
     if i_cat < 0 or not producto:
         return None, "sin catálogo enviado"
+    confirmacion = _talla_despues_de_cotizar(tel, msgs, estado, producto, re_direccion)
+    if confirmacion[0]:
+        return confirmacion
     # La selección actual empieza en el PRIMER catálogo enviado después de la última cotización
     # (el bot a veces reenvía el catálogo después de que el cliente ya mandó sus fotos).
     i_ultima_cot = max((i for i, m in enumerate(msgs) if saliente(m) and re.search(
@@ -203,7 +206,54 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
         return None, "ya le cotizaron"
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
-    return armar_mensaje(producto, talla, n, total, tiene_dir, ya_cotizado(msgs)), clave
+    partes = armar_mensaje(producto, talla, n, total, tiene_dir, ya_cotizado(msgs))
+    # Si el bot ya le dio OTRO total después de las fotos (contó mal), se corrige claro para no confundir.
+    if any(m.get("fromAI") and RE_PRECIO.search(m.get("text") or "") for m in msgs[i_ult + 1:]):
+        partes[0] = "Te corrijo 🙏 " + partes[0].replace("¡Buena elección! 🔥 ", "").replace("¡Listo! ", "")
+    return partes, clave
+
+
+RE_PREGUNTA_TALLA = re.compile(r"¿En qué talla l(as|a) quieres\?")
+RE_COTIZ_SIS = re.compile(r"(?:¡Buena elección! 🔥 |¡Listo! |Te corrijo 🙏 )Tus? (\d+ )?(\w+)(?: talla \w+)? "
+                          r"(?:quedan|te queda)[^$]*(\$[\d.]+)")
+
+
+def _talla_despues_de_cotizar(tel, msgs, estado, producto, re_direccion):
+    """El sistema cotizó y preguntó «¿En qué talla las quieres?». Si el cliente responde la talla («todas 2XL»),
+    se le confirma de una vez la MISMA cotización con su talla y se piden los datos (caso 04/12: el bot le
+    mandaba la carpeta otra vez y el cliente tenía que reenviar las fotos)."""
+    import vitrina
+    i_preg = max((i for i, m in enumerate(msgs) if saliente(m) and RE_PREGUNTA_TALLA.search(m.get("text") or "")),
+                 default=-1)
+    if i_preg < 0:
+        return None, "ya cotizado"
+    cot = next((RE_COTIZ_SIS.search(m.get("text") or "") for m in reversed(msgs[:i_preg + 1])
+                if saliente(m) and RE_COTIZ_SIS.search(m.get("text") or "")), None)
+    resp = next(((i, m) for i, m in enumerate(msgs) if i > i_preg and not saliente(m)
+                 and vitrina.talla_en_texto(m.get("text") or m.get("transcription") or "", producto)), None)
+    if not cot or not resp:
+        return None, "ya cotizado"
+    i_resp, m_resp = resp
+    clave = f"cott:{tel}:{m_resp.get('ts')}"
+    if estado.get(clave):
+        return None, "talla ya confirmada"
+    if any(saliente(m) and RE_PRECIO.search(m.get("text") or "") for m in msgs[i_resp + 1:]):
+        return None, "ya le confirmaron el total"
+    if time.time() - (m_resp.get("ts") or 0) / 1000 > MAX_ANTIGUEDAD_S:
+        return None, "respuesta vieja"
+    talla = vitrina.talla_en_texto(m_resp.get("text") or m_resp.get("transcription") or "", producto)
+    n = int((cot.group(1) or "1").strip())
+    uno, varios = NOMBRES[producto]
+    que = f"Tus {n} {varios}" if n > 1 else f"Tu {uno}"
+    queda = "quedan" if n > 1 else "queda"
+    estado[clave] = 1
+    tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
+                    for m in msgs if not saliente(m))
+    if tiene_dir:
+        return [f"¡Listo! {que} talla {talla} {queda} en {cot.group(3)} ✅",
+                "Listo, voy a revisar disponibilidad en bodega y te confirmo 🙌"], clave
+    return [f"¡Listo! {que} talla {talla} {queda} en {cot.group(3)} ✅",
+            "Y pásame: Nombre completo, cédula, teléfono, dirección con barrio y ciudad para enviártelas 🚚"], clave
 
 
 def enviar(tel, texto, contacto):

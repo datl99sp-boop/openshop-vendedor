@@ -1,191 +1,187 @@
 #!/usr/bin/env python3
-"""Semáforo automático para el asesor: la etiqueta «👀 Por revisar» se pone y se quita sola.
+"""Etiquetas automáticas para que el asesor no se pierda entre tantos chats.
 
-Regla del dueño (03/12): el asesor no debe quitar etiquetas a mano. La etiqueta queda SOLO en los chats que
-necesitan a una persona, y se quita sola cuando el asesor escribe en el chat.
+Regla del dueño (04/12, reemplaza la del 03/12):
+  · A TODO chat donde el cliente escribe algo nuevo se le pone «👀 Por revisar». La asesora la quita
+    cuando lo revisa. Si ella misma escribe en el chat, se quita sola. Si el cliente vuelve a escribir
+    después, se pone otra vez. Nunca se vence sola.
+  · Además se ponen las etiquetas que el sistema puede interpretar (nunca las quita):
+      🛒 Nuevo pedido — el pedido quedó registrado o el cliente mandó sus datos de envío
+      🏠 Domicilio    — dirección en Bucaramanga y su área (Floridablanca, Girón, Piedecuesta) o pide domicilio
+      💳 Pago         — eligió transferencia/Addi/Sistecrédito/link o dice que ya pagó
+      🎥 Video        — pidió video o videollamada
+      Mayorista       — compra por mayor / docena / para revender
+      Cambio          — cambio, devolución, garantía o reclamo
+Los chats sin leer se marcan sin abrirlos (abrirlos les quitaría el «no leído»).
 
-Se pone cuando, después del último mensaje del asesor, pasa algo de esto (en las últimas 48 h):
-  · el cliente mandó dirección/datos de envío, eligió un pago o dice que ya pagó;
-  · pidió video o videollamada, un asesor/persona, o tiene un reclamo, cambio o garantía;
-  · es mayorista (pide por cantidad, docena, para revender);
-  · el bot pasó el chat a una persona («en un momento te envío los datos para el pago»…);
-  · el cliente lleva más de 15 min esperando y nadie le respondió.
-Se quita cuando el asesor escribe en el chat (mensaje con `sentBy`), o cuando el chat lleva 48 h sin
-movimiento (ese chat ya lo retoma el reenganche).
-
-Los chats SIN LEER no se abren (abrirlos les quita el «no leído»): ese aviso ya lo da Logichat.
-
-  python3 revision.py                 # muestra cuántos chats quedarían marcados (no cambia nada)
-  python3 revision.py --aplicar       # limpia y deja el semáforo al día
+  python3 revision.py              # prueba: cuántos chats marcaría (no cambia nada)
+  python3 revision.py --aplicar    # marca ya los chats de las últimas horas
 """
 import argparse
-import json
-import os
 import re
 import time
 
 import logichat
 
-NOMBRE = "Por revisar"
-VENCE_MS = 48 * 3600e3
-ESPERA_MS = 15 * 60e3
+POR_REVISAR = "👀 Por revisar"
+NUEVAS = {"🛒 Nuevo pedido": "#22c55e", "🏠 Domicilio": "#0ea5e9", "💳 Pago": "#8b5cf6", "🎥 Video": "#ec4899"}
 
 RE_DIRECCION = re.compile(r"\b(calle|cll|cl|carrera|cra|kr|kra|diagonal|dg|transversal|tv|avenida|av|manzana|mz|"
                           r"barrio|apto|apartamento|torre|conjunto|vereda|casa)\b", re.I)
+RE_AREA_BGA = re.compile(r"bucaramanga|\bbga\b|floridablanca|gir[oó]n|piedecuesta|lebrija", re.I)
+RE_PIDE_DOMICILIO = re.compile(r"\bdomicilio\b", re.I)
+RE_REGISTRADO = re.compile(r"pedido qued[oó] registrado", re.I)
 RE_PAGO = re.compile(r"transferen|\baddi\b|sistecr|link de pago|\bnequi\b|daviplata|bancolombia|\bpse\b|"
                      r"comprobante|ya (te |le )?(pagu|transfer|consign|envi[eé] el pago)|consignaci", re.I)
-RE_PERSONA = re.compile(r"\basesor|\bpersona real|\bhumano|\bll[aá]m(e|en|ame|enme|eme)\b|\bllamada\b|"
-                        r"no me (responden|contestan|han respondido)|reclamo|queja|devoluc|garant[ií]a|"
-                        r"\bestafa|no (me )?ha llegado|no (me )?lleg[oó]|cambi(o|ar) (de )?(la |una |el )?(talla|prenda)",
-                        re.I)
 RE_VIDEO = re.compile(r"\bv[ií]deos?\b|videollamad|video ?llamad", re.I)
 RE_MAYOR = re.compile(r"\bmayor(ista|eo)?\b|\bpor mayor\b|\bdocenas?\b|\brevend|para (mi |un )?(negocio|almac[eé]n|tienda)",
                       re.I)
-RE_BOT_PASA = re.compile(r"en un momento te env[ií]o los datos|un asesor te|te comunico con|ya te confirmo|"
-                         r"te confirmo en un momento|pidi[oó] video|te paso con", re.I)
-
-RE_ACUSE = re.compile(r"(\W*(ok(ey|a)?|okis|gracias|muchas gracias|listo|s[ií]+|dale|bueno|vale|perfecto|"
-                      r"de una|bien|am[eé]n|bendiciones|igualmente|👍|🙏|❤️|😊)\W*)*", re.I)
+RE_CAMBIO = re.compile(r"\bcambi(o|ar)\b.*\b(talla|prenda|pantalonet|camiset)|devoluc|garant[ií]a|reclamo|queja|"
+                       r"defect|da[ñn]ad|no (me )?ha llegado|no (me )?lleg[oó]", re.I)
 
 
 def texto(m):
     return (m.get("text") or m.get("transcription") or "").strip()
 
 
+def es_cliente(m):
+    return not (m.get("fromMe") or m.get("fromAI")) and m.get("type") not in ("system", "reaction")
+
+
 def es_asesor(m):
     return bool(m.get("fromMe") and m.get("sentBy"))
 
 
-def es_cliente(m):
-    return not (m.get("fromMe") or m.get("fromAI"))
+_IDS = {}
 
 
-def motivo(msgs, ahora=None):
-    """Por qué el chat necesita a una persona ahora ('' si no la necesita)."""
-    ahora = ahora or time.time() * 1000
-    msgs = sorted(msgs, key=lambda m: m.get("ts") or 0)
-    i = max((k for k, m in enumerate(msgs) if es_asesor(m)), default=-1)
-    despues = [m for m in msgs[i + 1:] if ahora - (m.get("ts") or 0) < VENCE_MS]
-    if not despues:
-        return ""
-    cli = " ".join(texto(m) for m in despues if es_cliente(m))
-    bot = " ".join(texto(m) for m in despues if not es_cliente(m))
-    if RE_PAGO.search(cli):
-        return "pago"
-    for k, m in enumerate(despues):   # respondió 2, 3 o 4 al menú «¿Cómo quieres pagar?»
-        previo = next((x for x in reversed(despues[:k]) if not es_cliente(x)), {})
-        if es_cliente(m) and re.fullmatch(r"[234]\W*", texto(m)) and "pagar" in texto(previo).lower():
-            return "pago"
-    if any(RE_DIRECCION.search(texto(m)) and re.search(r"\d{2}", texto(m)) for m in despues if es_cliente(m)):
-        return "datos de envío"
-    if RE_PERSONA.search(cli):
-        return "pide asesor / reclamo"
-    if RE_VIDEO.search(cli):
-        return "video"
-    if RE_MAYOR.search(cli):
-        return "mayorista"
-    if RE_BOT_PASA.search(bot):
-        return "el bot lo pasó al asesor"
-    ult = despues[-1]
-    if es_cliente(ult) and ahora - (ult.get("ts") or 0) > ESPERA_MS and not RE_ACUSE.fullmatch(texto(ult)):
-        return "cliente esperando respuesta"
-    return ""
-
-
-_LAB = {}
-
-
-def etiqueta():
-    if not _LAB:
+def ids():
+    """{nombre: id} de las etiquetas; crea las nuevas la primera vez."""
+    if not _IDS:
         _, labels = logichat.request("GET", "/api/labels")
-        lab = next((l for l in (labels or []) if NOMBRE in l.get("name", "")), None)
-        if lab:
-            _LAB.update(lab)
-    return _LAB.get("id")
+        _IDS.update({l["name"]: l["id"] for l in (labels or [])})
+        for nombre, color in NUEVAS.items():
+            if nombre not in _IDS:
+                st, r = logichat.request("POST", "/api/labels", {"name": nombre, "color": color})
+                for l in (r or {}).get("labels") or []:
+                    _IDS[l["name"]] = l["id"]
+    return _IDS
 
 
-def poner_quitar(tel, contacto, poner):
-    """Pone o quita la etiqueta. Devuelve 'pone', 'quita' o ''."""
-    lab = etiqueta()
-    if not lab:
-        return ""
-    labs = list(contacto.get("labels") or [])
-    if poner == (lab in labs):
-        return ""
-    labs = labs + [lab] if poner else [x for x in labs if x != lab]
-    campos = {"labels": labs, "updatedAt": int(time.time() * 1000)}
-    if not poner and contacto.get("labelId") == lab:   # etiqueta principal del chat
-        campos.update(labelId=labs[0] if labs else "", labelName="")
-    st, _ = logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+def _patch(tel, contacto, labs):
+    st, _ = logichat.request("PATCH", f"/api/contacts/{tel}", {"labels": labs, "updatedAt": int(time.time() * 1000)})
     if st in (200, 201, 204):
         contacto["labels"] = labs
-        return "pone" if poner else "quita"
-    return ""
+        return True
+    return False
 
 
-def actualizar(tel, contacto, msgs, aplicar=True):
-    """Deja el semáforo al día para un chat ya abierto. Devuelve (accion, motivo)."""
-    m = motivo(msgs)
-    if not aplicar:
-        lab = etiqueta()
-        tiene = lab in (contacto.get("labels") or [])
-        return ("pone" if m and not tiene else "quita" if tiene and not m else ""), m
-    return poner_quitar(tel, contacto, bool(m)), m
+def poner(tel, contacto, nombres, aplicar=True):
+    i = ids()
+    labs = list(contacto.get("labels") or [])
+    faltan = [i[n] for n in nombres if n in i and i[n] not in labs]
+    if not faltan:
+        return []
+    if aplicar and not _patch(tel, contacto, labs + faltan):
+        return []
+    return [n for n in nombres if i.get(n) in faltan]
 
 
-def vencidos(convs, crm, aplicar=True, maximo=60):
-    """Quita la etiqueta a los chats que llevan 48 h sin movimiento (sin abrirlos)."""
-    lab = etiqueta()
-    ahora = time.time() * 1000
-    n = 0
-    for c in convs:
-        tel = c.get("from")
-        contacto = {**c, **(crm.get(tel) or {})}
-        if lab in (contacto.get("labels") or []) and ahora - (c.get("lastTs") or 0) > VENCE_MS:
-            if n >= maximo:
-                break
-            if not aplicar or poner_quitar(tel, contacto, False):
-                n += 1
-    return n
+def quitar_por_revisar(tel, contacto, aplicar=True):
+    lab = ids().get(POR_REVISAR)
+    labs = list(contacto.get("labels") or [])
+    if lab not in labs:
+        return False
+    return (not aplicar) or _patch(tel, contacto, [x for x in labs if x != lab])
+
+
+def interpretar(msgs):
+    """Etiquetas que se deducen de los mensajes dados."""
+    cli = [texto(m) for m in msgs if es_cliente(m)]
+    todo = " ".join(cli)
+    salen = " ".join(texto(m) for m in msgs if not es_cliente(m))
+    con_dir = [t for t in cli if RE_DIRECCION.search(t) and re.search(r"\d{2}", t)]
+    out = []
+    if con_dir or RE_REGISTRADO.search(salen):
+        out.append("🛒 Nuevo pedido")
+    if any(RE_AREA_BGA.search(t) for t in con_dir) or RE_PIDE_DOMICILIO.search(todo):
+        out.append("🏠 Domicilio")
+    if RE_PAGO.search(todo):
+        out.append("💳 Pago")
+    if RE_VIDEO.search(todo):
+        out.append("🎥 Video")
+    if RE_MAYOR.search(todo):
+        out.append("Mayorista")
+    if RE_CAMBIO.search(todo):
+        out.append("Cambio")
+    return out
+
+
+def sin_abrir(tel, contacto, conv, estado, aplicar=True):
+    """Chat sin leer: el cliente escribió y nadie lo ha visto → «Por revisar» sin abrirlo."""
+    ts = conv.get("lastTs") or 0
+    if not conv.get("unread") or ts <= estado.get("rev:" + tel, 0):
+        return []
+    estado["rev:" + tel] = ts
+    return poner(tel, contacto, [POR_REVISAR], aplicar)
+
+
+def actualizar(tel, contacto, msgs, estado, aplicar=True):
+    """Chat ya abierto: «Por revisar» si hay mensaje nuevo del cliente, se quita si la asesora ya escribió
+    después, y se agregan las etiquetas interpretadas de los mensajes nuevos. Devuelve lo que cambió."""
+    msgs = sorted(msgs, key=lambda m: m.get("ts") or 0)
+    ult_cli = max((m.get("ts") or 0 for m in msgs if es_cliente(m)), default=0)
+    ult_ase = max((m.get("ts") or 0 for m in msgs if es_asesor(m)), default=0)
+    cambios = []
+    desde = estado.get("cls:" + tel, 0)
+    hace_24h = time.time() * 1000 - 24 * 3600e3   # nunca reinterpretar historia vieja
+    nuevos = [m for m in msgs if (m.get("ts") or 0) > max(desde, hace_24h)]
+    if nuevos:
+        cambios += poner(tel, contacto, interpretar(nuevos), aplicar)
+        estado["cls:" + tel] = msgs[-1].get("ts") or 0
+    if ult_cli > estado.get("rev:" + tel, 0) and ult_cli > ult_ase:
+        estado["rev:" + tel] = ult_cli
+        cambios += poner(tel, contacto, [POR_REVISAR], aplicar)
+    elif ult_ase > ult_cli and ult_ase > estado.get("ase:" + tel, 0):
+        estado["ase:" + tel] = ult_ase   # la asesora respondió: ya lo revisó
+        if quitar_por_revisar(tel, contacto, aplicar):
+            cambios.append("quita " + POR_REVISAR)
+    return cambios
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--aplicar", action="store_true")
+    p.add_argument("--horas", type=float, default=12)
     a = p.parse_args()
+    from collections import Counter
     from concurrent.futures import ThreadPoolExecutor
-    lab = etiqueta()
+    ids()
     _, convs = logichat.request("GET", "/cliente/meta/conversations")
-    convs = [c for c in (convs or []) if c.get("from")]
     _, data = logichat.request("GET", "/cliente/data")
     crm = (data or {}).get("crm_contacts") or {}
-    con = [c for c in convs if lab in ((crm.get(c["from"]) or {}).get("labels") or c.get("labels") or [])]
-    if a.aplicar:   # respaldo local (no se sube a GitHub) por si hay que volver a ponerlas
-        os.makedirs("estado", exist_ok=True)
-        json.dump([c["from"] for c in con], open(f"estado/respaldo-por-revisar-{int(time.time())}.json", "w"))
-    viejos = vencidos(convs, crm, aplicar=a.aplicar, maximo=10 ** 6)
-    ahora = time.time() * 1000
-    recientes = [c for c in convs if ahora - (c.get("lastTs") or 0) <= VENCE_MS and not c.get("unread")]
+    desde = time.time() * 1000 - a.horas * 3600e3
+    recientes = [c for c in (convs or []) if c.get("from") and (c.get("lastTs") or 0) >= desde]
+    estado = {}
+    cuenta = Counter()
 
     def uno(c):
         tel = c["from"]
+        contacto = {**c, **(crm.get(tel) or {})}
+        if c.get("unread"):
+            return sin_abrir(tel, contacto, c, estado, a.aplicar)
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
         if st != 200 or not isinstance(msgs, list):
-            return "", ""
-        msgs = sorted(msgs, key=lambda m: m.get("ts") or 0)
-        return actualizar(tel, {**c, **(crm.get(tel) or {})}, msgs, aplicar=a.aplicar)
+            return []
+        msgs = [m for m in msgs if (m.get("ts") or 0) >= desde]
+        return actualizar(tel, contacto, msgs, estado, a.aplicar)
 
     with ThreadPoolExecutor(max_workers=6) as ex:
-        res = list(ex.map(uno, recientes))
-    from collections import Counter
-    acc = Counter(r[0] for r in res)
-    mot = Counter(r[1] for r in res if r[1])
-    sin_leer = sum(1 for c in convs if c.get("unread"))
-    verbo = "" if a.aplicar else "(prueba) "
-    print(f"{verbo}antes: {len(con)} chats con «{NOMBRE}» · quitadas por 48 h sin movimiento: {viejos} · "
-          f"chats recientes revisados: {len(recientes)} → pone {acc['pone']}, quita {acc['quita']}")
-    print(f"quedan por revisar ({sum(mot.values())}): " + ", ".join(f"{k} {v}" for k, v in mot.most_common()))
-    print(f"sin leer (Logichat ya los muestra, no se abrieron): {sin_leer}")
+        for r in ex.map(uno, recientes):
+            cuenta.update(r)
+    print(("" if a.aplicar else "(prueba) ") + f"{len(recientes)} chats de las últimas {a.horas:g} h:")
+    for k, v in cuenta.most_common():
+        print(f"  {k}: {v}")
 
 
 if __name__ == "__main__":
