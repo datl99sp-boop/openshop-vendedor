@@ -31,6 +31,7 @@ import vitrina
 import ventas_meta
 import ventas_datos
 import revision
+import postventa
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -376,17 +377,21 @@ def ronda_cotizar(args, estado):
     # Una foto sola no actualiza la hora del chat en Logichat: los chats "calientes" (catálogo enviado,
     # sin pedido aún) se revisan igual cada 3 minutos durante 3 horas.
     vistos = {c["from"] for c in candidatos}
+    solo_postventa = set()
     sondeos = 0
     for c in sorted(activos, key=lambda c: estado.get("poll:" + c["from"], 0)):
         if sondeos >= 30:   # tope por minuto para no saturar la API de Logichat
             break
-        if c["from"] in vistos or (c.get("stageName") or "") not in ("Lead", "Pedido", ""):
+        # (también los que acaban de comprar: la venta adicional sale 3 min después del pedido registrado)
+        if c["from"] in vistos or (c.get("stageName") or "") not in ("Lead", "Pedido", "", ventas_datos.ETAPA_VENTA):
             continue
         if ahora - (c.get("lastTs") or 0) / 1000 > 3 * 3600:
             continue
         if ahora - estado.get("poll:" + c["from"], 0) >= 180:
             estado["poll:" + c["from"]] = ahora
             candidatos.append(c)
+            if (c.get("stageName") or "") == ventas_datos.ETAPA_VENTA:
+                solo_postventa.add(c["from"])   # ya compró: este sondeo es solo para la venta adicional
             sondeos += 1
     convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA
@@ -420,6 +425,27 @@ def ronda_cotizar(args, estado):
             print(f"{datetime.now():%H:%M:%S} 🎥 pidió video/videollamada → nota para el asesor")
         if tel != despacho.BODEGA and avisar_pago(tel, contacto, msgs, estado, enviar=args.cotizar):
             print(f"{datetime.now():%H:%M:%S} 💳 eligió pago que hace el asesor → nota y «Por revisar»")
+        if tel != despacho.BODEGA:
+            # Regla del dueño (04/12): venta adicional SOLO después de comprar, una vez por pedido.
+            asesora = bool(contacto.get("iaDisabled"))
+            oferta = postventa.evaluar(tel, {**contacto, "iaDisabled": False}, msgs, estado)
+            if oferta and asesora:
+                # La asesora tiene el chat (IA apagada): no se le escribe al cliente, se le deja la idea a ella.
+                if args.cotizar:
+                    nota = "🎁 VENTA ADICIONAL para ofrecer: " + oferta
+                    campos = {"notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip(),
+                              "updatedAt": int(time.time() * 1000)}
+                    logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+                    contacto["notes"] = campos["notes"]
+                print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional → nota para la asesora" + ("" if args.cotizar else " (prueba)"))
+            elif oferta:
+                if args.cotizar:
+                    ok, _ = cotizador.enviar(tel, oferta, contacto)
+                    print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional después de comprar" + ("" if ok else " (no se pudo enviar)"))
+                else:
+                    print(f"{datetime.now():%H:%M:%S} 🎁 (prueba) enviaría: {oferta}")
+        if tel in solo_postventa:
+            continue   # sondeo de un chat que ya compró: no se cotiza ni se mandan fotos por esto
         if tel != despacho.BODEGA and args.modo == "sombra":
             # Semáforo del asesor: «👀 Por revisar» solo si necesita a una persona; se quita sola cuando el asesor escribe.
             cambios = revision.actualizar(tel, contacto, msgs, estado)
