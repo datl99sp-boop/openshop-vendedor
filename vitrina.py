@@ -172,7 +172,9 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     if not producto:
         return None
     if not talla:
-        talla = talla_en_texto(" ".join((m.get("text") or m.get("transcription") or "") for m in cliente[-4:]), producto)
+        # Mensaje por mensaje (del más nuevo al más viejo): una «S» sola solo cuenta como talla si va sola.
+        talla = next((t for t in (talla_en_texto(m.get("text") or m.get("transcription") or "", producto)
+                                  for m in reversed(cliente[-4:])) if t), "")
     if not talla:
         # Sin talla serían cientos de fotos: se espera a que el bot pregunte y el cliente la diga.
         if pide_ahora:

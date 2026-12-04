@@ -93,6 +93,19 @@ def cantidad_escrita(texto):
     return 0
 
 
+def normalizar(msgs):
+    """Letras decorativas («𝕄𝕒𝕟𝕕𝕖 𝕗𝕠𝕥𝕠𝕤», 𝐋𝐞𝐭𝐫𝐚𝐬 𝐧𝐞𝐠𝐫𝐢𝐭𝐚𝐬…) → texto normal, para que las reglas las entiendan
+    (caso 04/12: el cliente pidió fotos con esas letras y no se le mandaron)."""
+    import unicodedata
+    if not isinstance(msgs, list):
+        return msgs
+    for m in msgs:
+        for k in ("text", "transcription"):
+            if isinstance(m.get(k), str) and not m[k].isascii():
+                m[k] = unicodedata.normalize("NFKC", m[k])
+    return msgs
+
+
 def analizar(contacto, mensajes):
     producto, talla, i_catalogo = "", "", -1
     for i, m in enumerate(mensajes):
@@ -192,6 +205,7 @@ def ronda(args, estado):
         tel = conv["from"]
         contacto = {**conv, **crm.get(tel, {})}
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
+        msgs = normalizar(msgs)
         if st != 200 or not isinstance(msgs, list) or not msgs:
             continue
         a = analizar(contacto, msgs)
@@ -286,7 +300,7 @@ def avisar_video(tel, contacto, msgs, estado, enviar=True):
     return True
 
 
-RE_PAGO = re.compile(r"transferen|\baddi\b|sistecr|link( de pago)?|\bnequi\b|daviplata|bancolombia|tarjeta|\bpse\b", re.I)
+RE_PAGO_ELIGE = re.compile(r"transferen|\baddi\b|sistecr|link( de pago)?|\bnequi\b|daviplata|bancolombia|tarjeta|\bpse\b", re.I)
 NOMBRE_PAGO = [("transferen|nequi|daviplata|bancolombia|pse", "TRANSFERENCIA (5 % de descuento)"), ("addi", "ADDI"),
                ("sistecr", "SISTECRÉDITO"), ("link|tarjeta", "LINK DE PAGO")]
 OPCION_PAGO = {"2": "TRANSFERENCIA (5 % de descuento)", "3": "ADDI O SISTECRÉDITO", "4": "LINK DE PAGO"}
@@ -306,7 +320,7 @@ def avisar_pago(tel, contacto, msgs, estado, enviar=True):
         previo = next((x for x in reversed(msgs[:i]) if x.get("fromAI") or x.get("fromMe")), {})
         if re.fullmatch(r"[234]\W*", t) and "pagar" in (previo.get("text") or "").lower():
             medio, ts = OPCION_PAGO[t[0]], m.get("ts") or 0
-        elif RE_PAGO.search(t) and any("$" in (x.get("text") or "") for x in msgs[:i] if x.get("fromAI") or x.get("fromMe")):
+        elif RE_PAGO_ELIGE.search(t) and any("$" in (x.get("text") or "") for x in msgs[:i] if x.get("fromAI") or x.get("fromMe")):
             medio = next(n for r, n in NOMBRE_PAGO if re.search(r, t, re.I))
             ts = m.get("ts") or 0
     if not medio:
@@ -398,6 +412,7 @@ def ronda_cotizar(args, estado):
     for conv in candidatos:
         tel = conv["from"]
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
+        msgs = normalizar(msgs)
         if st != 200 or not isinstance(msgs, list):
             continue
         contacto = {**conv, **crm.get(tel, {})}
