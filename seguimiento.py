@@ -22,7 +22,7 @@ RE_COTIZADO = re.compile(r"(te quedan? en|quedan en|te salen? (por|en)|total)[^\
 RE_NO = re.compile(r"\b(no (gracias|me interesa|quiero|estoy interesad)|ya (compr|ped)|luego (te )?(escribo|aviso)|"
                    r"despu[eé]s (te )?(escribo|aviso)|no molest|stop|basta)\b", re.I)
 RE_TALLA = re.compile(r"\b(talla\s*(s|m|l|xl|xxl|2xl)|xxl|2xl|xl)\b|^\s*(s|m|l)\s*$|\b(28|30|32|34|36|38)\b", re.I | re.M)
-MAX_FETCH = 15
+MAX_FETCH = 25
 _REGLAS = {"ts": 0, "v": None}
 
 
@@ -121,7 +121,7 @@ def ronda(convs, crm, estado, enviar, log=print, enviar_fn=None):
         if estado.get("segnext:" + tel, 0) > ahora and estado.get("segts:" + tel) == c.get("lastTs"):
             continue
         cand.append(c)
-    cand.sort(key=lambda c: c.get("lastTs") or 0)
+    cand.sort(key=lambda c: -(c.get("lastTs") or 0))   # primero los más recientes: el de 1 h no puede esperar
     enviados = 0
     for c in cand[:MAX_FETCH]:
         tel = c["from"]
