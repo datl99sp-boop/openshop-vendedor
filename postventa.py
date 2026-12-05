@@ -11,6 +11,7 @@ ningún asesor escribió después y el pedido es de una sola colección con meno
 import re
 import time
 
+import logichat
 import promos
 
 RE_RESUMEN = re.compile(r"pedido qued[oó] registrado", re.I)
@@ -50,7 +51,7 @@ def pedido_del_resumen(texto):
 def evaluar(tel, contacto, msgs, estado, ahora=None):
     """Devuelve el mensaje a enviar, o None. Marca estado['upv:'+tel] con el ts del resumen ya atendido."""
     ahora = ahora or time.time()
-    if not tel.isdigit() or contacto.get("iaDisabled"):
+    if not logichat.es_whatsapp(tel) or contacto.get("iaDisabled"):
         return None
     i_res = max((i for i, m in enumerate(msgs) if _saliente(m) and RE_RESUMEN.search(m.get("text") or "")),
                 default=-1)

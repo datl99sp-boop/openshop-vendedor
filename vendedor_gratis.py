@@ -417,76 +417,80 @@ def ronda_cotizar(args, estado):
                 if revision.sin_abrir(c["from"], {**c, **crm.get(c["from"], {})}, c, estado):
                     print(f"{datetime.now():%H:%M:%S} 🏷️ {revision.POR_REVISAR} (sin leer)")
     for conv in candidatos:
-        tel = conv["from"]
-        st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
-        msgs = normalizar(msgs)
-        if st != 200 or not isinstance(msgs, list):
-            continue
-        contacto = {**conv, **crm.get(tel, {})}
-        if tel != despacho.BODEGA and avisar_video(tel, contacto, msgs, estado, enviar=args.cotizar):
-            print(f"{datetime.now():%H:%M:%S} 🎥 pidió video/videollamada → nota para el asesor")
-        if tel != despacho.BODEGA and avisar_pago(tel, contacto, msgs, estado, enviar=args.cotizar):
-            print(f"{datetime.now():%H:%M:%S} 💳 eligió pago que hace el asesor → nota y «Por revisar»")
-        if tel != despacho.BODEGA:
-            # Regla del dueño (04/12): venta adicional SOLO después de comprar, una vez por pedido.
-            asesora = bool(contacto.get("iaDisabled"))
-            oferta = postventa.evaluar(tel, {**contacto, "iaDisabled": False}, msgs, estado)
-            if oferta and asesora:
-                # La asesora tiene el chat (IA apagada): no se le escribe al cliente, se le deja la idea a ella.
-                if args.cotizar:
-                    nota = "🎁 VENTA ADICIONAL para ofrecer: " + oferta
-                    campos = {"notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip(),
-                              "updatedAt": int(time.time() * 1000)}
-                    logichat.request("PATCH", f"/api/contacts/{tel}", campos)
-                    contacto["notes"] = campos["notes"]
-                print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional → nota para la asesora" + ("" if args.cotizar else " (prueba)"))
-            elif oferta:
-                if args.cotizar:
-                    ok, _ = cotizador.enviar(tel, oferta, contacto)
-                    print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional después de comprar" + ("" if ok else " (no se pudo enviar)"))
-                else:
-                    print(f"{datetime.now():%H:%M:%S} 🎁 (prueba) enviaría: {oferta}")
-        if tel in solo_postventa:
-            continue   # sondeo de un chat que ya compró: no se cotiza ni se mandan fotos por esto
-        if tel != despacho.BODEGA and args.modo == "sombra":
-            # Semáforo del asesor: «👀 Por revisar» solo si necesita a una persona; se quita sola cuando el asesor escribe.
-            cambios = revision.actualizar(tel, contacto, msgs, estado)
-            if cambios:
-                print(f"{datetime.now():%H:%M:%S} 🏷️ " + ", ".join(cambios))
-        if tel != despacho.BODEGA:
-            valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
-            if valor is not None:
-                estado["chk:" + tel] = conv.get("lastTs") or 0
-                print(f"{datetime.now():%H:%M:%S} 💰 venta: datos completos → {ventas_datos.ETAPA_VENTA}"
-                      f" (${valor:,})" + ("" if args.cotizar else " (prueba)"))
+        try:
+            tel = conv["from"]
+            st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
+            msgs = normalizar(msgs)
+            if st != 200 or not isinstance(msgs, list):
                 continue
-        pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
-        if pedido_fotos:
-            carpetas, prod, talla, ts_ped = pedido_fotos
-            estado["vit:" + tel] = ts_ped
-            estado["chk:" + tel] = conv.get("lastTs") or 0
+            contacto = {**conv, **crm.get(tel, {})}
+            if tel != despacho.BODEGA and avisar_video(tel, contacto, msgs, estado, enviar=args.cotizar):
+                print(f"{datetime.now():%H:%M:%S} 🎥 pidió video/videollamada → nota para el asesor")
+            if tel != despacho.BODEGA and avisar_pago(tel, contacto, msgs, estado, enviar=args.cotizar):
+                print(f"{datetime.now():%H:%M:%S} 💳 eligió pago que hace el asesor → nota y «Por revisar»")
+            if tel != despacho.BODEGA:
+                # Regla del dueño (04/12): venta adicional SOLO después de comprar, una vez por pedido.
+                asesora = bool(contacto.get("iaDisabled"))
+                oferta = postventa.evaluar(tel, {**contacto, "iaDisabled": False}, msgs, estado)
+                if oferta and asesora:
+                    # La asesora tiene el chat (IA apagada): no se le escribe al cliente, se le deja la idea a ella.
+                    if args.cotizar:
+                        nota = "🎁 VENTA ADICIONAL para ofrecer: " + oferta
+                        campos = {"notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip(),
+                                  "updatedAt": int(time.time() * 1000)}
+                        logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+                        contacto["notes"] = campos["notes"]
+                    print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional → nota para la asesora" + ("" if args.cotizar else " (prueba)"))
+                elif oferta:
+                    if args.cotizar:
+                        ok, _ = cotizador.enviar(tel, oferta, contacto)
+                        print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional después de comprar" + ("" if ok else " (no se pudo enviar)"))
+                    else:
+                        print(f"{datetime.now():%H:%M:%S} 🎁 (prueba) enviaría: {oferta}")
+            if tel in solo_postventa:
+                continue   # sondeo de un chat que ya compró: no se cotiza ni se mandan fotos por esto
+            if tel != despacho.BODEGA and args.modo == "sombra":
+                # Semáforo del asesor: «👀 Por revisar» solo si necesita a una persona; se quita sola cuando el asesor escribe.
+                cambios = revision.actualizar(tel, contacto, msgs, estado)
+                if cambios:
+                    print(f"{datetime.now():%H:%M:%S} 🏷️ " + ", ".join(cambios))
+            if tel != despacho.BODEGA:
+                valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
+                if valor is not None:
+                    estado["chk:" + tel] = conv.get("lastTs") or 0
+                    print(f"{datetime.now():%H:%M:%S} 💰 venta: datos completos → {ventas_datos.ETAPA_VENTA}"
+                          f" (${valor:,})" + ("" if args.cotizar else " (prueba)"))
+                    continue
+            pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
+            if pedido_fotos:
+                carpetas, prod, talla, ts_ped = pedido_fotos
+                estado["vit:" + tel] = ts_ped
+                estado["chk:" + tel] = conv.get("lastTs") or 0
+                quien = "chat" if SILENCIOSO else tel
+                if args.cotizar:
+                    # Se envía en segundo plano: el resto de chats sigue atendiéndose mientras salen las fotos.
+                    estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod, "refs": []}
+                    _HILOS_VITRINA.append(_POOL_VITRINA.submit(_vitrina_fondo, tel, carpetas, prod, talla, estado, quien))
+                else:
+                    print(f"{datetime.now():%H:%M:%S} 🖼️ (prueba) enviaría fotos de {prod} {talla} a {quien}")
+                continue
+            texto, motivo = cotizador.evaluar(tel, contacto, msgs, estado, CATALOGOS, PRECIOS,
+                                              cantidad_escrita, RE_DIRECCION)
+            if motivo != "todavía mandando fotos":
+                estado["chk:" + tel] = conv.get("lastTs") or 0
+            if not texto:
+                continue
             quien = "chat" if SILENCIOSO else tel
             if args.cotizar:
-                # Se envía en segundo plano: el resto de chats sigue atendiéndose mientras salen las fotos.
-                estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod, "refs": []}
-                _HILOS_VITRINA.append(_POOL_VITRINA.submit(_vitrina_fondo, tel, carpetas, prod, talla, estado, quien))
+                ok, st = cotizador.enviar(tel, texto, contacto)
+                if ok:
+                    estado[motivo] = [m for m in msgs if m.get("type") == "image"][-1].get("ts")
+                print(f"{datetime.now():%H:%M:%S} 💬 cotización {'enviada' if ok else 'FALLÓ ' + str(st)} a {quien}")
             else:
-                print(f"{datetime.now():%H:%M:%S} 🖼️ (prueba) enviaría fotos de {prod} {talla} a {quien}")
-            continue
-        texto, motivo = cotizador.evaluar(tel, contacto, msgs, estado, CATALOGOS, PRECIOS,
-                                          cantidad_escrita, RE_DIRECCION)
-        if motivo != "todavía mandando fotos":
-            estado["chk:" + tel] = conv.get("lastTs") or 0
-        if not texto:
-            continue
-        quien = "chat" if SILENCIOSO else tel
-        if args.cotizar:
-            ok, st = cotizador.enviar(tel, texto, contacto)
-            if ok:
-                estado[motivo] = [m for m in msgs if m.get("type") == "image"][-1].get("ts")
-            print(f"{datetime.now():%H:%M:%S} 💬 cotización {'enviada' if ok else 'FALLÓ ' + str(st)} a {quien}")
-        else:
-            print(f"{datetime.now():%H:%M:%S} 💬 (prueba) cotizaría a {quien}: {texto if not SILENCIOSO else ''}")
+                print(f"{datetime.now():%H:%M:%S} 💬 (prueba) cotizaría a {quien}: {texto if not SILENCIOSO else ''}")
+        except Exception as e:  # noqa: BLE001
+            # Un chat con datos raros no frena la ronda de todos los demás.
+            print(f"{datetime.now():%H:%M:%S} ! chat saltado: {type(e).__name__}")
     if args.modo == "sombra":
         guardar_estado(estado)
 
