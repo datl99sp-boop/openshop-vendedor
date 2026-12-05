@@ -32,6 +32,7 @@ import ventas_meta
 import ventas_datos
 import revision
 import postventa
+import seguimiento
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get("VENDEDOR_ESTADO", os.path.join(AQUI, "estado", "vendedor-estado.json"))
@@ -404,6 +405,14 @@ def ronda_cotizar(args, estado):
         return
     _, data = logichat.request("GET", "/cliente/data")
     crm = data.get("crm_contacts", {}) if isinstance(data, dict) else {}
+    if args.modo == "sombra" and time.time() - estado.get("seg:ronda", 0) >= 300:
+        # Recuperar clientes calientes (los seguimientos de Logichat casi no salen): cada 5 min.
+        estado["seg:ronda"] = time.time()
+        try:
+            seguimiento.ronda(convs_ok, crm, estado, enviar=args.cotizar, enviar_fn=cotizador.enviar,
+                              log=lambda t: print(f"{datetime.now():%H:%M:%S} 🔁 {t}"))
+        except Exception as e:  # noqa: BLE001
+            print(f"{datetime.now():%H:%M:%S} ! seguimiento: {type(e).__name__}")
     if pend_venta:
         ventas_meta.revisar(convs_ok, crm, estado, enviar=args.cotizar,
                             log=lambda t: print(f"{datetime.now():%H:%M:%S} 📈 {t}"))
