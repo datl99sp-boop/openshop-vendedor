@@ -88,9 +88,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-def es_whatsapp(tel):
-    """Número normal (573…) o cliente de WhatsApp con nombre de usuario, que Meta muestra como «CO.1234…»."""
-    import re
-    return bool(re.fullmatch(r"\d{8,15}|[A-Z]{2}\.\d{6,}", tel or ""))

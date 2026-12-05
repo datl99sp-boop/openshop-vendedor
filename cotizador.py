@@ -131,7 +131,7 @@ def _sin_reenvios(fotos):
 def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, re_direccion, ahora=None):
     """Devuelve (texto, clave_estado) si hay que cotizar, o (None, motivo)."""
     ahora = ahora or time.time()
-    if not logichat.es_whatsapp(tel):
+    if not tel.isdigit():
         return None, "canal no WhatsApp"
     if contacto.get("iaDisabled"):
         return None, "IA apagada (lo atiende una persona)"

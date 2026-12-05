@@ -134,7 +134,7 @@ RE_YA_MANDE = re.compile(r"\b(ya|te|le)\s+(las\s+|unas\s+)?(mand[eéo]|env[ií][
 def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     """¿El cliente acaba de pedir fotos? Devuelve (folder_ids, producto, talla, ts_pedido) o None."""
     ahora = ahora or time.time()
-    if not logichat.es_whatsapp(tel) or contacto.get("iaDisabled"):
+    if not tel.isdigit() or contacto.get("iaDisabled"):
         return None
     cliente = [m for m in msgs if not (m.get("fromAI") or m.get("fromMe"))]
     if not cliente:
