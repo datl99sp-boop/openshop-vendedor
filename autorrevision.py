@@ -42,6 +42,7 @@ ERRORES = {
     "bienvenida_repetida": "Repitió la bienvenida con el enlace general",
     "repregunta_talla": "Preguntó la talla cuando el cliente ya la había dicho",
     "mensaje_largo": "Mensaje de más de 450 caracteres",
+    "niega_talla_real": "Dijo «no manejamos» una talla que sí tenemos (S, M, L, XL, XXL/2XL)",
 }
 
 
@@ -81,6 +82,8 @@ def analizar_chat(msgs, desde):
                 errores.append(("repregunta_talla", t))
             if len(t) > 450 and "wa.me/573153214048" not in t:   # el de mayorista es largo a propósito (Bloque 32)
                 errores.append(("mensaje_largo", t))
+            if re.search(r"en (talla )?(s|m|l|xl|xxl|2xl|2 xl) no manejamos|no (manejamos|hay|tenemos) (la )?talla (s|m|l|xl|xxl|2xl)\b", tl):
+                errores.append(("niega_talla_real", t))
             if "bienvenido a openshop" in tl:
                 errores.append(("marca_mal_escrita", t))
             if re.search(r"#[A-Za-zÁÉÍÓÚáéíóúñ]{4,}", t) and not RE_DATOS.search(t):   # «#3D101» de una dirección no es hashtag
