@@ -65,8 +65,8 @@ def revisar(convs, crm, estado, enviar=True, log=print):
         return
     for conv in en_despacho:
         tel = conv["from"]
-        if estado.get("desp:" + tel):
-            continue
+        if estado.get("desp:" + tel) or conv.get("unread"):
+            continue   # sin leer: no se abre (punto verde de la asesora)
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
         if st != 200 or not isinstance(msgs, list):
             continue
