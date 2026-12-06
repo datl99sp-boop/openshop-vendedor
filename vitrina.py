@@ -190,9 +190,10 @@ JEAN_A_TALLA = {"30": "S", "32": "M", "34": "L", "36": "XL", "38": "XXL"}
 def talla_en_texto(texto, producto):
     """Talla dicha por el cliente: «talla M», «soy L», «xl», «2xl», o jean 30-38 (solo pantalonetas)."""
     t = " " + texto.lower() + " "
-    if re.search(r"\b(xxl|2xl)\b", t):
+    # «2XL», «2 XL», «2 xl», «XX L», «doble XL», «2X» = XXL (regla del dueño 06/12: 2XL y XXL son lo mismo)
+    if re.search(r"\b(xxl|2\s*x\s*l|xx\s*l|doble\s*x\s*l|2x)\b", t):
         return "XXL"
-    m = re.search(r"\b(talla\s*|soy\s*|la\s*|en\s*)?(xl|l|m|s)\b(?!\w)", t)
+    m = re.search(r"(?<![\w])(talla\s*|soy\s+|la\s+|en\s+)?(xl|l|m|s)\b(?!\w)", t)
     if m and (m.group(1) or len(texto.strip()) <= 4):
         talla = m.group(2).upper()
         return "M" if (talla == "S" and producto == "camisetas") else talla
