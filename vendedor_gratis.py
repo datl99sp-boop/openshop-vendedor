@@ -32,6 +32,7 @@ import ventas_meta
 import ventas_datos
 import revision
 import postventa
+import alertas
 import datos_pendientes
 import seguimiento
 
@@ -401,6 +402,13 @@ def ronda_cotizar(args, estado):
                 solo_postventa.add(c["from"])   # ya compró: este sondeo es solo para la venta adicional
             sondeos += 1
     convs_ok = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
+    if args.modo == "sombra":
+        # Alertas a la asesora (pedidos y dudas importantes) sin abrir ningún chat.
+        try:
+            alertas.revisar(convs_ok, estado, enviar=args.cotizar,
+                            log=lambda t: print(f"{datetime.now():%H:%M:%S} 🔔 {t}"))
+        except Exception as e:  # noqa: BLE001
+            print(f"{datetime.now():%H:%M:%S} ! alertas: {type(e).__name__}")
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA
                                         and not estado.get("desp:" + c["from"]) for c in convs_ok)
     pend_venta = any((c.get("stageName") or "") in ventas_meta.ETAPAS_VENTA and c.get("ctwaData")
