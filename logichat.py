@@ -40,7 +40,33 @@ def _key():
     return k
 
 
+_LISTA = {"ts": 0.0, "unread": {}}
+
+
+def _sin_leer(tel):
+    """¿El chat tiene punto verde AHORA? Lista de conversaciones fresca (máx. 2 s de antigüedad)."""
+    import time
+    if time.time() - _LISTA["ts"] > 2:
+        st, convs = _crudo("GET", "/cliente/meta/conversations")
+        if isinstance(convs, dict):
+            convs = convs.get("conversations") or []
+        if st != 200 or not isinstance(convs, list):
+            return True   # sin lista no hay certeza: no se abre
+        _LISTA.update(ts=time.time(), unread={c.get("from"): bool(c.get("unread")) for c in convs})
+    return _LISTA["unread"].get(tel, False)
+
+
 def request(method, path, body=None):
+    """Igual que _crudo, pero NUNCA abre un chat con punto verde (regla del dueño 06/12): abrir los mensajes
+    lo marca como leído en Logichat. Si el chat está sin leer, devuelve 423 sin tocarlo."""
+    if method == "GET" and path.startswith("/cliente/meta/messages/"):
+        tel = path.rsplit("/", 1)[-1].split("?")[0]
+        if _sin_leer(tel):
+            return 423, {"error": "sin leer: no se abre (punto verde de la asesora)"}
+    return _crudo(method, path, body)
+
+
+def _crudo(method, path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(
         BASE + path,
