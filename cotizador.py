@@ -91,7 +91,7 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
 RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|Te corrijo 🙏|¡Listo! Tus? |¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
                         r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop|"
                         r"🚚 Envío totalmente gratis|🎁 Y por tu compra|Para enviárte|Dato: con el Trío|Por solo \$|"
-                        r"🛡️ Garantía extendida|Listo, voy a revisar disponibilidad|Y pásame: Nombre|¿Confirmamos esta|¿En qué talla l)")
+                        r"🛡️ Garantía extendida|🎁 Ya que tu pedido|¡Gracias! 🙌 Para despacharte|¿Pudiste ver los diseños|¿Te cargó bien el catálogo|Hola de nuevo 👋|¿Seguimos con tu pedido|Tu selección sigue aquí|Tu pedido completo:|La sumo a tu|Las sumo a tu|Listo, voy a revisar disponibilidad|Y pásame: Nombre|¿Confirmamos esta|¿En qué talla l)")
 
 
 def es_del_sistema(m):
@@ -194,6 +194,12 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     escrita = cantidad_escrita(texto_cliente)
     n = len(fotos) if (escrita > len(fotos) * 2 and escrita < 12) else (escrita or len(fotos))
     total = promos.precio_total(n if producto == "camisetas" else 0, n if producto == "pantalonetas" else 0)
+    pedido_prev = adicional(msgs, i_ult, producto)
+    partes_adic = None
+    if pedido_prev:
+        partes_adic, extra = mensaje_adicional(producto, talla, n, pedido_prev)
+        if partes_adic:
+            total = extra
     if not total or n > 60:
         return None, f"{n} prendas: cotización especial"
     # Si un asesor (persona) ya escribió después de las fotos, él lleva la venta: no se interviene.
@@ -206,11 +212,52 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
         return None, "ya le cotizaron"
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
-    partes = armar_mensaje(producto, talla, n, total, tiene_dir, ya_cotizado(msgs))
+    partes = partes_adic or armar_mensaje(producto, talla, n, total, tiene_dir, ya_cotizado(msgs))
     # Si el bot ya le dio OTRO total después de las fotos (contó mal), se corrige claro para no confundir.
     if any(m.get("fromAI") and RE_PRECIO.search(m.get("text") or "") for m in msgs[i_ult + 1:]):
         partes[0] = "Te corrijo 🙏 " + partes[0].replace("¡Buena elección! 🔥 ", "").replace("¡Listo! ", "")
     return partes, clave
+
+
+RE_OFERTA_ADIC = re.compile(r"🎁 (?:Ya que tu pedido quedó listo, puedes sumarle|Y por tu compra, puedes sumar) una (camiseta|pantaloneta)", re.I)
+RE_RESUMEN = re.compile(r"pedido qued[oó] registrado", re.I)
+
+
+def adicional(msgs, i_desde, producto):
+    """Venta adicional después de comprar: si le ofrecimos sumar una prenda del otro producto y ahora escoge
+    de ESE producto, devuelve el pedido anterior {'pantalonetas': 3}. Si no aplica, None."""
+    import postventa
+    i_of = max((i for i, m in enumerate(msgs[:i_desde + 1]) if saliente(m) and RE_OFERTA_ADIC.search(m.get("text") or "")),
+               default=-1)
+    if i_of < 0 or not (RE_OFERTA_ADIC.search(msgs[i_of].get("text") or "").group(1).lower() + "s") == producto:
+        return None
+    res = next((m for m in reversed(msgs[:i_of + 1]) if saliente(m) and RE_RESUMEN.search(m.get("text") or "")), None)
+    if not res:
+        return None
+    pedido = postventa.pedido_del_resumen(res.get("text") or "")
+    return pedido if len(pedido) == 1 and producto not in pedido else None
+
+
+def mensaje_adicional(producto, talla, n, pedido):
+    """Precio de la(s) prenda(s) adicional(es) = total del pedido completo − lo que ya compró."""
+    antes = promos.precio_total(pedido.get("camisetas", 0), pedido.get("pantalonetas", 0))
+    nuevo = dict(pedido)
+    nuevo[producto] = nuevo.get(producto, 0) + n
+    total = promos.precio_total(nuevo.get("camisetas", 0), nuevo.get("pantalonetas", 0))
+    if not antes or not total:
+        return None, 0
+    extra = total - antes
+    uno, varios = NOMBRES[producto]
+    talla_txt = f" talla {talla}" if talla else ""
+    previo = " + ".join(f"{k} {NOMBRES[p][0] if k == 1 else NOMBRES[p][1]}" for p, k in pedido.items())
+    suma = f"{n} {uno if n == 1 else varios}"
+    partes = [(f"¡Buena elección! 🔥 Tu {uno}{talla_txt} te queda en {pesos(extra)} como adicional 🎁" if n == 1 else
+               f"¡Buena elección! 🔥 Tus {n} {varios}{talla_txt} quedan en {pesos(extra)} como adicional 🎁"),
+              f"Tu pedido completo: {previo} + {suma} = {pesos(total)}, con envío gratis ✅"]
+    las = "las" if n > 1 else "la"
+    partes.append(f"¿En qué talla {las} quieres? 😊" if not talla else
+                  f"¿{'Las' if n > 1 else 'La'} sumo a tu pedido con los mismos datos de envío? 🙌")
+    return partes, extra
 
 
 RE_PREGUNTA_TALLA = re.compile(r"¿En qué talla l(as|a) quieres\?")
@@ -249,6 +296,9 @@ def _talla_despues_de_cotizar(tel, msgs, estado, producto, re_direccion):
     estado[clave] = 1
     tiene_dir = any(re_direccion.search(m.get("text") or "") and re.search(r"\d", m.get("text") or "")
                     for m in msgs if not saliente(m))
+    if any(saliente(m) and RE_RESUMEN.search(m.get("text") or "") for m in msgs[:i_preg]):
+        return [f"¡Listo! {que} talla {talla} {queda} en {cot.group(3)} como adicional ✅",
+                f"{'Las' if n > 1 else 'La'} sumo a tu pedido con los mismos datos de envío 🙌"], clave
     if tiene_dir:
         return [f"¡Listo! {que} talla {talla} {queda} en {cot.group(3)} ✅",
                 "Listo, voy a revisar disponibilidad en bodega y te confirmo 🙌"], clave
