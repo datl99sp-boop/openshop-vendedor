@@ -83,8 +83,8 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
               "o para surtir a toda la familia ahorrando 💼",
               "Mándame cuántas quieres de cada talla (por ejemplo: 3 M, 3 L, 2 XL) para dejar tu pedido listo."]
     if not tiene_direccion:
-        lineas.append("Y pásame: Nombre completo, Cédula, Teléfono, Dirección (con barrio) y Ciudad, "
-                      "y te confirmo el envío y la forma de pago 🙌")
+        lineas.append("Y pásame: Nombre completo, Teléfono, Dirección (con barrio), Ciudad y Cédula (opcional; obligatoria "
+                      "si lo recoges en la oficina de la transportadora), y te confirmo el envío y la forma de pago 🙌")
     return lineas
 
 
@@ -303,7 +303,7 @@ def _talla_despues_de_cotizar(tel, msgs, estado, producto, re_direccion):
         return [f"¡Listo! {que} talla {talla} {queda} en {cot.group(3)} ✅",
                 "Listo, voy a revisar disponibilidad en bodega y te confirmo 🙌"], clave
     return [f"¡Listo! {que} talla {talla} {queda} en {cot.group(3)} ✅",
-            "Y pásame: Nombre completo, cédula, teléfono, dirección con barrio y ciudad para enviártelas 🚚"], clave
+            "Y pásame: Nombre completo, teléfono, dirección con barrio y ciudad para enviártelas 🚚 La cédula es opcional, pero si lo recoges en la oficina de la transportadora sí la necesito: allá entregan con cédula."], clave
 
 
 def enviar(tel, texto, contacto):

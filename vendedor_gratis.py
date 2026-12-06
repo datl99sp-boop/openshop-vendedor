@@ -155,7 +155,7 @@ def analizar(contacto, mensajes):
         etapa = "Conversaciones"
 
     faltan = [n for n, v in (("cantidad", cantidad), ("talla", talla), ("dirección", direccion),
-                             ("teléfono", telefono), ("cédula", cedula), ("medio de pago", pago)) if not v]
+                             ("teléfono", telefono), ("cédula (obligatoria si va a oficina)", cedula or direccion), ("medio de pago", pago)) if not v]
     if cantidad >= promos.MAYOR_DESDE:
         faltan.append("pedido por mayor: confirmar cantidades por talla")
     precio_txt = f"${total:,}".replace(",", ".") if total else "por cotizar"

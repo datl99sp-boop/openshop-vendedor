@@ -27,10 +27,11 @@ def faltantes(textos):
     falta = []
     if not vd.RE_TELEFONO.search(t):
         falta.append("tu teléfono")
-    if not vd.RE_CEDULA.search(t):
-        falta.append("tu cédula")
     if not (vd.RE_DIRECCION.search(t) and re.search(r"\d", t)):
-        falta.append("tu dirección con barrio")
+        # Sin dirección = va a la oficina principal de la transportadora: ahí la cédula es obligatoria
+        # (regla del dueño 06/12). Con dirección, la cédula es opcional.
+        if not vd.RE_CEDULA.search(t):
+            falta.append("OFICINA")
     return falta
 
 
@@ -56,7 +57,7 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
         return None   # el bot todavía no le ha respondido: que responda él primero
     textos = [_txt(m) for m in cli]
     falta = faltantes(textos)
-    hay_algo = len(falta) < 3 or any(vd.RE_NOMBRE.search(t) or vd.RE_CIUDAD.search(t) for t in textos)
+    hay_algo = len(falta) < 2 or any(vd.RE_TELEFONO.search(t) for t in textos) or any(vd.RE_NOMBRE.search(t) or vd.RE_CIUDAD.search(t) for t in textos)
     if not falta or not hay_algo:
         return None
     ult_cli_i = max(i for i, m in enumerate(msgs) if vd._cliente(m))
@@ -64,5 +65,16 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
         estado["dp:" + tel] = ult_cli
         return None   # el bot ya le dijo qué faltaba o ya dio los datos por completos
     estado["dp:" + tel] = ult_cli
-    lista = falta[0] if len(falta) == 1 else ", ".join(falta[:-1]) + " y " + falta[-1]
-    return f"¡Gracias! 🙌 Para despacharte solo me falta {lista}."
+    oficina = "OFICINA" in falta
+    falta = [f for f in falta if f != "OFICINA"]
+    partes = []
+    if falta:
+        partes.append(f"¡Gracias! 🙌 Para despacharte solo me falta {falta[0]}.")
+    if oficina:
+        partes.append(("Como no me pasaste dirección, te lo envío a la oficina principal de la transportadora en tu "
+                       "ciudad: ahí entregan con cédula, así que me regalas tu número de cédula 🙏 "
+                       "Si prefieres que te llegue a la casa, mándame la dirección con barrio.") if not falta else
+                      "Si no me das dirección, te lo envío a la oficina principal de la transportadora y ahí sí necesito tu cédula (entregan con cédula) 🙏")
+    if not falta:
+        partes[0] = "¡Gracias! 🙌 " + partes[0]
+    return " ".join(partes)
