@@ -32,6 +32,7 @@ import ventas_meta
 import ventas_datos
 import revision
 import postventa
+import datos_pendientes
 import seguimiento
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -456,6 +457,15 @@ def ronda_cotizar(args, estado):
                         print(f"{datetime.now():%H:%M:%S} 🎁 venta adicional después de comprar" + ("" if ok else " (no se pudo enviar)"))
                     else:
                         print(f"{datetime.now():%H:%M:%S} 🎁 (prueba) enviaría: {oferta}")
+            if tel != despacho.BODEGA:
+                # Datos por partes (regla del dueño 06/12): tras 2 min callado, pedir solo lo que falta.
+                falta = datos_pendientes.evaluar(tel, contacto, msgs, estado)
+                if falta:
+                    if args.cotizar:
+                        ok, _ = cotizador.enviar(tel, falta, contacto)
+                        print(f"{datetime.now():%H:%M:%S} 📝 datos incompletos → pedí lo que falta" + ("" if ok else " (no se pudo enviar)"))
+                    else:
+                        print(f"{datetime.now():%H:%M:%S} 📝 (prueba) {falta}")
             if tel in solo_postventa:
                 continue   # sondeo de un chat que ya compró: no se cotiza ni se mandan fotos por esto
             if tel != despacho.BODEGA and args.modo == "sombra":
