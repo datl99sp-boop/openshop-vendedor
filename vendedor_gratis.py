@@ -375,7 +375,10 @@ def ronda_cotizar(args, estado):
     activos = [c for c in (convs if isinstance(convs, list) else [])
                if c.get("from") and not c.get("closed")
                and ahora - (c.get("lastTs") or 0) / 1000 < cotizador.MAX_ANTIGUEDAD_S]
-    candidatos = [c for c in activos if (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)]
+    # Regla del dueño (06/12): NUNCA abrir un chat sin leer (abrirlo le quita el punto verde a la asesora y
+    # se le pierden los pedidos). Se atiende apenas ella lo abra. El bot de Logichat sí sigue respondiendo.
+    candidatos = [c for c in activos if (c.get("lastTs") or 0) > estado.get("chk:" + c["from"], 0)
+                  and not c.get("unread")]
     # Una foto sola no actualiza la hora del chat en Logichat: los chats "calientes" (catálogo enviado,
     # sin pedido aún) se revisan igual cada 3 minutos durante 3 horas.
     vistos = {c["from"] for c in candidatos}
