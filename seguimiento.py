@@ -23,6 +23,7 @@ RE_NO = re.compile(r"\b(no (gracias|me interesa|quiero|estoy interesad)|ya (comp
                    r"despu[eé]s (te )?(escribo|aviso)|no molest|stop|basta)\b", re.I)
 RE_TALLA = re.compile(r"\b(talla\s*(s|m|l|xl|xxl|2xl)|xxl|2xl|xl)\b|^\s*(s|m|l)\s*$|\b(28|30|32|34|36|38)\b", re.I | re.M)
 MAX_FETCH = 25
+MAX_POR_SILENCIO = 2
 _REGLAS = {"ts": 0, "v": None}
 
 
@@ -82,7 +83,10 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
         return None
     hechos = estado.get("seg:" + tel) or {}
     if hechos.get("lc") != lc:
-        hechos = {"lc": lc, "h": -1}
+        hechos = {"lc": lc, "h": -1, "n": 0}
+    if hechos.get("n", 0) >= MAX_POR_SILENCIO:
+        estado["segnext:" + tel] = ahora + 365 * 86400
+        return None   # tope del dueño (07/12): máximo 2 recordatorios mientras el cliente no conteste
     vencidos = [(h, t) for h, t in lista if h <= horas and h > hechos["h"]]
     futuros = [h for h, _ in lista if h > horas]
     estado["segnext:" + tel] = lc + (futuros[0] * 3600 if futuros else 24 * 3600)
@@ -90,7 +94,7 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
         return None
     h, texto = vencidos[-1]
     if re.search(r"qu[eé] talla", texto, re.I) and RE_TALLA.search(" ".join(_texto(m) for m in msgs if not _saliente(m))):
-        estado["seg:" + tel] = {"lc": lc, "h": h}
+        estado["seg:" + tel] = {"lc": lc, "h": h, "n": hechos.get("n", 0)}
         return None   # ese paso le pregunta la talla y ya la dijo
     ult = max((m.get("ts") or 0) for m in despues) / 1000
     if ahora - ult < 45 * 60:
@@ -100,9 +104,9 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
         estado["segnext:" + tel] = ahora + 1800
         return None
     if any(texto[:30] in _texto(m) for m in despues):
-        estado["seg:" + tel] = {"lc": lc, "h": h}   # Logichat ya lo mandó
+        estado["seg:" + tel] = {"lc": lc, "h": h, "n": hechos.get("n", 0) + 1}   # Logichat ya lo mandó
         return None
-    return texto, {"lc": lc, "h": h}
+    return texto, {"lc": lc, "h": h, "n": hechos.get("n", 0) + 1}
 
 
 def ronda(convs, crm, estado, enviar, log=print, enviar_fn=None):
