@@ -18,7 +18,10 @@ import logichat
 
 ETAPAS = {"Lead", "Pedido", ""}
 RE_RESUMEN = re.compile(r"pedido qued[oó] registrado", re.I)
-RE_COTIZADO = re.compile(r"(te quedan? en|quedan en|te salen? (por|en)|total)[^\n]{0,40}\$\s?\d", re.I)
+# Cotización de verdad («Las 3 te salen en $…», «Tus 4 camisetas talla M quedan en $…», «Tu camiseta … queda en $…»),
+# no la tabla de precios («cada camiseta te queda en $63.300»): la tabla sola no es «ya escogió» (revisión 07/12).
+RE_COTIZADO = re.compile(r"\b(tus?|las?|los?)\s+\d+\b[^\n$]{0,50}?\b(te\s+)?(quedan?|salen?)\s+(en|por)\s*\$\s?\d|"
+                         r"\btu (camiseta|pantaloneta)[^\n$]{0,40}queda en \$\s?\d", re.I)
 RE_NO = re.compile(r"\b(no (gracias|me interesa|quiero|estoy interesad)|ya (compr|ped)|luego (te )?(escribo|aviso)|"
                    r"despu[eé]s (te )?(escribo|aviso)|no molest|stop|basta)\b", re.I)
 RE_TALLA = re.compile(r"\b(talla\s*(s|m|l|xl|xxl|2xl)|xxl|2xl|xl)\b|^\s*(s|m|l)\s*$|\b(28|30|32|34|36|38)\b", re.I | re.M)
