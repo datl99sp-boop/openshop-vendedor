@@ -71,14 +71,17 @@ def _limpio(t, n):
 def por_plantilla(c, tipo, motivo):
     """Envía la alerta con la plantilla de utilidad aprobada (sirve aunque la asesora no haya escrito en 24 h)."""
     ultimo = _limpio(c.get("lastMsg"), 100)
-    params = ["🛍️ PEDIDO NUEVO" if tipo == "pedido" else "❓ DUDA IMPORTANTE",
+    params = ["PEDIDO NUEVO" if tipo == "pedido" else "DUDA IMPORTANTE",
               _limpio(c.get("pushName") or c.get("name") or "Cliente", 40),
               _limpio(c.get("from"), 20),
-              _limpio(f"{motivo}: «{ultimo}»", 200)]
+              _limpio(f"{motivo}: {ultimo}", 200)]
     comp = [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}]
     st, res = logichat.request("POST", "/cliente/meta/templates/send",
                                {"to": DESTINO, "templateName": PLANTILLA, "language": "es", "components": comp})
-    return st == 200 and isinstance(res, dict) and bool(res.get("ok"))
+    if not (st == 200 and isinstance(res, dict) and res.get("ok")):
+        print(f"plantilla aviso_asesora no salió: {st} {str(res)[:200]}")
+        return False
+    return True
 
 
 def revisar(convs, estado, enviar, log=print, ahora=None):
@@ -104,10 +107,13 @@ def revisar(convs, estado, enviar, log=print, ahora=None):
             continue   # primera ronda: solo marcar
         texto = mensaje(c, tipo, motivo)
         if enviar and DESTINO:
-            st, res = logichat.request("POST", f"/cliente/meta/send/{DESTINO}", {"to": DESTINO, "text": texto})
-            ok = st == 200 and isinstance(res, dict) and res.get("ok", True) and not res.get("windowClosed")
+            # Primero la plantilla de utilidad aviso_asesora: llega aunque ella no haya escrito en 24 h.
+            # (El texto libre devuelve 200 pero Meta lo marca «failed» con la ventana cerrada: 06/12 se
+            # perdieron así todas las alertas.)
+            ok = por_plantilla(c, tipo, motivo)
             if not ok:
-                ok = por_plantilla(c, tipo, motivo)   # ventana cerrada: plantilla de utilidad aviso_asesora
+                st, res = logichat.request("POST", f"/cliente/meta/send/{DESTINO}", {"to": DESTINO, "text": texto})
+                ok = st == 200 and isinstance(res, dict) and res.get("ok", True) and not res.get("windowClosed")
             log(f"alerta {tipo} → asesora" + ("" if ok else " (no salió: ventana cerrada y plantilla no disponible)"))
             if not ok:
                 estado[clave] = ahora - REPETIR_S + 600   # reintentar en 10 min
