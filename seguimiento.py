@@ -15,16 +15,25 @@ import re
 import time
 
 import logichat
+import ventas_datos as vd
 
 ETAPAS = {"Lead", "Pedido", ""}
-RE_RESUMEN = re.compile(r"pedido qued[oó] registrado", re.I)
+RE_RESUMEN = re.compile(r"pedido qued[oó] registrado|resumen de tu pedido", re.I)   # resumen = ya dio los datos (07/12)
 # Cotización de verdad («Las 3 te salen en $…», «Tus 4 camisetas talla M quedan en $…», «Tu camiseta … queda en $…»),
 # no la tabla de precios («cada camiseta te queda en $63.300»): la tabla sola no es «ya escogió» (revisión 07/12).
 RE_COTIZADO = re.compile(r"\b(tus?|las?|los?)\s+\d+\b[^\n$]{0,50}?\b(te\s+)?(quedan?|salen?)\s+(en|por)\s*\$\s?\d|"
                          r"\btu (camiseta|pantaloneta)[^\n$]{0,40}queda en \$\s?\d", re.I)
-RE_NO = re.compile(r"\b(no (gracias|me interesa|quiero|estoy interesad)|ya (compr|ped)|luego (te )?(escribo|aviso)|"
-                   r"despu[eé]s (te )?(escribo|aviso)|no molest|stop|basta)\b", re.I)
-RE_TALLA = re.compile(r"\b(talla\s*(s|m|l|xl|xxl|2xl)|xxl|2xl|xl)\b|^\s*(s|m|l)\s*$|\b(28|30|32|34|36|38)\b", re.I | re.M)
+RE_NO = re.compile(r"\b(no[\s,.!]*(gracias|me interesa|quiero|estoy interesad|necesito)|ya (compr|ped)|"
+                   r"luego (te )?(escribo|aviso)|despu[eé]s (te )?(escribo|aviso)|no molest|stop|basta|"
+                   r"(dejen?|dejar|parar?|paren) de (escribir|enviar|mandar)|no (me )?(escriban|escribas|manden|env[ií]en)|"
+                   r"no m[aá]s mensajes|no estoy interesad)", re.I)
+# Rechazo fuerte: no se le vuelve a escribir NUNCA un recordatorio, aunque haya sido hace días (revisión 07/12:
+# «No, gracias» → siguieron los recordatorios → «¿Pueden dejar de escribir?»).
+RE_BASTA = re.compile(r"(dejen?|dejar|parar?|paren) de (escribir|enviar|mandar)|no (me )?(escriban|escribas|manden|env[ií]en)|"
+                      r"no m[aá]s mensajes|no molest|\bstop\b|\bbasta\b|bloque(ar|o)|spam", re.I)
+RE_TALLA = re.compile(r"\b(talla\s*(s|m|l|xl|xxl|2xl)|xxl|2xl|xl)\b|^\s*(s|m|l)\s*$|\b(28|30|32|34|36|38)\b|"
+                      r"\b(soy|uso|la|en|una|de)\s+(s|m|l)\b", re.I | re.M)
+ENTRE_RECORDATORIOS_S = 12 * 3600   # nunca dos recordatorios (nuestros o de Logichat) a menos de 12 h
 MAX_FETCH = 25
 MAX_POR_SILENCIO = 2
 _REGLAS = {"ts": 0, "v": None}
@@ -75,10 +84,18 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
         return None   # un asesor tiene la conversación
     if any(RE_RESUMEN.search(_texto(m)) for m in msgs if _saliente(m)):
         return None   # ya compró: eso lo maneja la venta adicional
-    if RE_NO.search(" ".join(_texto(m) for m in msgs[max(0, i_cli - 1):i_cli + 1] if not _saliente(m))):
+    cli_txt = [_texto(m) for m in msgs if not _saliente(m)]
+    # La última tanda del cliente (todo lo que escribió desde nuestro mensaje anterior).
+    i_prev = max((i for i, m in enumerate(msgs[:i_cli]) if _saliente(m)), default=-1)
+    tanda = " ".join(_texto(m) for m in msgs[i_prev + 1:i_cli + 1] if not _saliente(m))
+    if any(RE_BASTA.search(t) for t in cli_txt) or RE_NO.search(tanda):
+        estado["segnext:" + tel] = ahora + 365 * 86400
+        estado["segno:" + tel] = lc   # ronda() lo pasa a «Perdido» para que Logichat tampoco le escriba
         return None
-    escogio = any(m.get("type") == "image" and not _saliente(m) for m in msgs) or \
-        any(_saliente(m) and RE_COTIZADO.search(_texto(m)) for m in msgs)
+    if vd.datos_completos(msgs, ahora)[0]:
+        return None   # ya mandó sus datos: eso es del asesor, no de un recordatorio (revisión 07/12)
+    # «Pedido» (los textos que piden datos) SOLO si se le dio un total de verdad; fotos sin total = «Lead».
+    escogio = any(_saliente(m) and RE_COTIZADO.search(_texto(m)) for m in msgs)
     lista = pasos.get("Pedido" if escogio else "Lead") or []
     horas = (ahora - lc) / 3600
     if horas >= 23.5 or not lista:
@@ -109,6 +126,11 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
     if any(texto[:30] in _texto(m) for m in despues):
         estado["seg:" + tel] = {"lc": lc, "h": h, "n": hechos.get("n", 0) + 1}   # Logichat ya lo mandó
         return None
+    previos = {t[:25] for v in pasos.values() for _, t in v}
+    ult_rec = max(((m.get("ts") or 0) / 1000 for m in despues if _texto(m)[:25] in previos), default=0)
+    if ahora - ult_rec < ENTRE_RECORDATORIOS_S:
+        estado["segnext:" + tel] = ult_rec + ENTRE_RECORDATORIOS_S
+        return None   # ya le llegó un recordatorio hace menos de 12 h
     return texto, {"lc": lc, "h": h, "n": hechos.get("n", 0) + 1}
 
 
@@ -132,6 +154,9 @@ def ronda(convs, crm, estado, enviar, log=print, enviar_fn=None):
     enviados = 0
     for c in cand[:MAX_FETCH]:
         tel = c["from"]
+        if estado.get("segno:" + tel) and not estado.get("segperdido:" + tel) and enviar:
+            perdido(tel, {**c, **crm.get(tel, {})}, estado, log)
+        tel = c["from"]
         st, msgs = logichat.request("GET", f"/cliente/meta/messages/{tel}")
         if isinstance(msgs, dict):
             msgs = msgs.get("messages") or []
@@ -139,6 +164,8 @@ def ronda(convs, crm, estado, enviar, log=print, enviar_fn=None):
             continue
         estado["segts:" + tel] = c.get("lastTs")
         r = evaluar(tel, {**c, **crm.get(tel, {})}, msgs, estado, ahora, pasos)
+        if estado.get("segno:" + tel) and not estado.get("segperdido:" + tel) and enviar:
+            perdido(tel, {**c, **crm.get(tel, {})}, estado, log)
         if not r:
             continue
         texto, marca = r
@@ -151,3 +178,28 @@ def ronda(convs, crm, estado, enviar, log=print, enviar_fn=None):
         else:
             log(f"(prueba) seguimiento {marca['h']:g} h: {texto[:60]}…")
     return enviados
+
+
+_ETAPA_PERDIDO = {}
+
+
+def perdido(tel, contacto, estado, log=print):
+    """El cliente dijo que no / que dejen de escribir: pasa el chat a «Perdido» para que los seguimientos
+    automáticos de Logichat (van por etapa Lead/Pedido) tampoco le escriban. La IA sigue encendida:
+    si él vuelve a escribir, el bot le contesta normal. Solo desde Lead/Pedido/sin etapa."""
+    estado["segperdido:" + tel] = time.time()
+    if (contacto.get("stageName") or "") not in ETAPAS:
+        return False
+    if "v" not in _ETAPA_PERDIDO:
+        st, etapas = logichat.request("GET", "/api/stages")
+        _ETAPA_PERDIDO["v"] = next((e for e in (etapas or []) if e.get("name") == "Perdido"), None) if st == 200 else None
+    e = _ETAPA_PERDIDO["v"]
+    if not e:
+        return False
+    nota = time.strftime("%d/%m %H:%M", time.gmtime(time.time() - 5 * 3600)) + \
+        " 🔕 Pidió no recibir más mensajes: sin recordatorios (pasado a Perdido)."
+    campos = {"stageId": e["id"], "stageName": e["name"], "updatedAt": int(time.time() * 1000),
+              "notes": (nota + "\n\n" + (contacto.get("notes") or "")).strip()}
+    st, _ = logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+    log("recordatorios apagados: el cliente dijo que no" + ("" if st == 200 else f" (no se pudo mover: {st})"))
+    return st == 200
