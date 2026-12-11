@@ -186,6 +186,11 @@ def evaluar(tel, contacto, msgs, estado, catalogos, precios, cantidad_escrita, r
     if estado.get(clave) == ultima.get("ts"):
         return None, "ya cotizado"
     i_ult = msgs.index(ultima)
+    # 10/12: con el pedido ya registrado o el chat asignado a la asesora, el sistema no vuelve a cotizar
+    # (chat …4042: tras registrar 7 pantalonetas llegó «Te corrijo 🙏 Tus 4 pantalonetas…»).
+    if any(re.search(r"pedido qued[oó] registrad|^asignado a:", (m.get("text") or "").strip(), re.I)
+           for m in msgs[i_ult + 1:]):
+        return None, "pedido registrado o asignado a la asesora"
     if any(m.get("fromMe") and not m.get("fromAI") and not es_del_sistema(m)
            and (ahora - (m.get("ts") or 0) / 1000 < ASESOR_ACTIVO_S or (m.get("ts") or 0) > (ultima.get("ts") or 0))
            for m in msgs):   # un asesor escribió hace poco o después de las fotos: él atiende
