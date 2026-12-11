@@ -131,3 +131,93 @@ def revisar(convs, estado, enviar, log=print, ahora=None):
                     estado["alerta:etapa:" + c["from"]] = ahora
         estado["alerta:init"] = ahora
     return salieron
+
+
+# ---------------------------------------------------------------------------------------------
+# Ventas en chats SIN LEER (10/12): el sistema no abre esos chats (punto verde), así que antes no
+# veía cuando el cliente mandaba sus datos y el pedido se quedaba sin asesora. Ahora se guarda cada
+# mensaje del cliente que aparece en la lista (vista previa) y, si entre ellos están los datos de
+# envío (dirección con número + celular o cédula), el chat pasa a GestionarPedido con la asesora,
+# sin abrirlo. La alerta 🛍️ sale en la siguiente ronda («pasó a venta»).
+PREVIA_S = 3 * 3600
+
+
+def _datos_juntos(textos):
+    """¿Entre los mensajes del cliente están sus datos de envío?"""
+    for t in textos:   # un solo mensaje con 3 o más datos
+        n = sum(bool(r.search(t)) for r in (vd.RE_NOMBRE, vd.RE_CEDULA, vd.RE_TELEFONO, vd.RE_CIUDAD)) + \
+            bool(vd.RE_DIRECCION.search(t) and re.search(r"\d", t))
+        if n >= 3:
+            return True
+    todo = " \n ".join(textos)
+    con_dir = any(vd.RE_DIRECCION.search(t) and re.search(r"\d", t) for t in textos)
+    return con_dir and bool(vd.RE_TELEFONO.search(todo) or vd.RE_CEDULA.search(todo))
+
+
+def _contacto(tel):
+    st, cs = logichat.request("GET", "/api/contacts")
+    if st != 200:
+        return None
+    cs = cs.get("contacts") if isinstance(cs, dict) else cs
+    return next((c for c in (cs or []) if tel in (str(c.get("phone") or ""), str(c.get("id") or ""))), None)
+
+
+def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
+    """Pasa a venta los chats sin leer donde el cliente ya mandó sus datos. Devuelve cuántos."""
+    ahora = ahora or time.time()
+    movidos = 0
+    for c in convs:   # venta sin asesora (p. ej. la movieron a mano o el flujo no la asignó): a la asesora
+        tel = c.get("from") or ""
+        if (enviar and tel and (c.get("stageName") or "") == vd.ETAPA_VENTA and not c.get("advisorId")
+                and ahora - estado.get("sinasesor:" + tel, 0) > 3600):
+            estado["sinasesor:" + tel] = ahora
+            _, asesor = vd._etapa_y_asesor()
+            if asesor:
+                st, _ = logichat.request("PATCH", f"/api/contacts/{tel}",
+                                         {"advisorId": asesor["id"], "advisorName": asesor["name"],
+                                          "updatedAt": int(ahora * 1000)})
+                if st == 200:
+                    c.update(advisorId=asesor["id"], advisorName=asesor["name"])
+                    log(f"venta sin asesora → {asesor['name']}")
+    for c in convs:
+        tel = c.get("from") or ""
+        if not tel or tel == DESTINO or not c.get("unread"):
+            continue
+        if (c.get("stageName") or "") not in vd.ETAPAS_ANTES or estado.get("ventasl:" + tel):
+            continue
+        ts = (c.get("lastTs") or 0) / 1000
+        if ahora - ts > PREVIA_S:
+            continue
+        t = (c.get("lastMsg") or "").strip()
+        previas = [x for x in estado.get("previa:" + tel, []) if ahora - x[0] < PREVIA_S]
+        if t and (not previas or previas[-1][1] != t):
+            previas.append([ts, t[:600]])
+        estado["previa:" + tel] = previas[-12:]
+        if not _datos_juntos([x[1] for x in previas]):
+            continue
+        estado["ventasl:" + tel] = ahora
+        if not enviar:
+            log("(prueba) venta en chat sin leer: pasaría a GestionarPedido")
+            continue
+        etapa, asesor = vd._etapa_y_asesor()
+        contacto = _contacto(tel)
+        if not etapa or contacto is None:
+            estado.pop("ventasl:" + tel, None)   # reintentar en la siguiente ronda
+            continue
+        campos = {"stageId": etapa["id"], "stageName": etapa["name"], "updatedAt": int(ahora * 1000)}
+        if asesor and not contacto.get("advisorId"):
+            campos.update(advisorId=asesor["id"], advisorName=asesor["name"])
+        nota = (f"💰 VENTA (datos completos, chat sin leer) {time.strftime('%d/%m %H:%M', time.localtime(ts))}: "
+                f"el cliente mandó sus datos de envío. Abrir el chat, poner el valor, validar y despachar.")
+        campos["notes"] = (nota + "\n\n" + (contacto.get("notes") or "")).strip()
+        st, _ = logichat.request("PATCH", f"/api/contacts/{tel}", campos)
+        if st == 200:
+            movidos += 1
+            log("venta en chat sin leer → GestionarPedido" + (f" ({asesor['name']})" if asesor else ""))
+        else:
+            estado.pop("ventasl:" + tel, None)
+    # limpiar vistas previas viejas
+    for k in [k for k in estado if k.startswith("previa:")]:
+        if not estado[k] or ahora - estado[k][-1][0] > PREVIA_S:
+            del estado[k]
+    return movidos
