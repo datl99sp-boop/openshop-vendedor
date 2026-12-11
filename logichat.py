@@ -43,10 +43,23 @@ def _key():
 _LISTA = {"ts": 0.0, "unread": {}}
 
 
-def _sin_leer(tel):
-    """¿El chat tiene punto verde AHORA? Lista de conversaciones fresca (máx. 2 s de antigüedad)."""
+# La lista completa pesa ~4,5 MB (5.000+ chats) y tarda ~4 s: antes se bajaba antes de CADA chat abierto
+# (hasta 30 veces por minuto) y cargaba a Logichat (10/12: la app se trababa). Ahora se reutiliza 15 s
+# y la ronda siembra la lista que ya bajó.
+LISTA_MAX_S = 15
+
+
+def sembrar(convs):
+    """La ronda ya bajó la lista: usarla para el control del punto verde."""
     import time
-    if time.time() - _LISTA["ts"] > 2:
+    if isinstance(convs, list) and convs:
+        _LISTA.update(ts=time.time(), unread={c.get("from"): bool(c.get("unread")) for c in convs})
+
+
+def _sin_leer(tel):
+    """¿El chat tiene punto verde AHORA? Lista de conversaciones reciente (máx. LISTA_MAX_S de antigüedad)."""
+    import time
+    if time.time() - _LISTA["ts"] > LISTA_MAX_S:
         st, convs = _crudo("GET", "/cliente/meta/conversations")
         if isinstance(convs, dict):
             convs = convs.get("conversations") or []

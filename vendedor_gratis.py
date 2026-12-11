@@ -191,6 +191,7 @@ def ronda(args, estado):
     _, data = logichat.request("GET", "/cliente/data")
     crm = data.get("crm_contacts", {}) if isinstance(data, dict) else {}
     _, convs = logichat.request("GET", "/cliente/meta/conversations")
+    logichat.sembrar(convs)
     convs = [c for c in (convs if isinstance(convs, list) else []) if c.get("from")]
     ahora = time.time() * 1000
     if args.chat:
@@ -372,6 +373,7 @@ def guardar_estado(estado):
 def ronda_cotizar(args, estado):
     """Cada minuto: cotiza a los clientes que acaban de mandar fotos y nadie les ha respondido el precio."""
     _, convs = logichat.request("GET", "/cliente/meta/conversations")
+    logichat.sembrar(convs)
     ahora = time.time()
     activos = [c for c in (convs if isinstance(convs, list) else [])
                if c.get("from") and not c.get("closed")
