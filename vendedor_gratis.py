@@ -64,6 +64,10 @@ NUMEROS = {"una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "se
            "ocho": 8, "nueve": 9, "diez": 10, "docena": 12, "media docena": 6}
 RE_DIRECCION = re.compile(r"\b(calle|cll|cl|carrera|cra|kr|kra|diagonal|dg|transversal|tv|avenida|av|"
                           r"barrio|apto|apartamento|manzana|mz|torre|vereda)\b|#\s*\d", re.I)
+RE_PREGUNTA_PRECIO = re.compile(r"\?|cu[aá]nto|precio|valen?\b|vale[n]? |cuesta|si (pido|llevo|compro|cojo)|"
+                                r"qu[eé] (precio|valor)|a c[oó]mo|acomo", re.I)
+RE_COMPRA_FIRME = re.compile(r"\b(quiero|me llevo|me las llevo|p[ií]deme|sep[aá]r|ap[aá]rt|m[aá]nd(amelas|ame)|"
+                             r"d[ée]me|dame|necesito)\b(?<!si pido)", re.I)
 RE_TELEFONO = re.compile(r"\b3\d{9}\b")
 RE_PAGO = [("transferencia", re.compile(r"transfer|nequi|daviplata|bancolombia", re.I)),
            ("contraentrega", re.compile(r"contra ?entrega|al recibir|cuando llegue|pago en casa", re.I)),
@@ -130,8 +134,11 @@ def analizar(contacto, mensajes):
 
     despues = mensajes[i_catalogo + 1:] if i_catalogo >= 0 else []
     fotos = sum(1 for m in despues if m.get("type") == "image" and not m.get("fromAI") and not m.get("fromMe"))
-    texto_despues = " ".join((m.get("text") or m.get("transcription") or "") for m in despues
-                             if not m.get("fromAI") and not m.get("fromMe"))
+    # 12/12 (…8910): «¿si pido 3 en qué precio quedan?» es una pregunta de precio, no una selección. Contarla
+    # pasaba el chat a «Pedido» y salía el recordatorio «solo me faltan tus datos» sin haber escogido nada.
+    texto_despues = " ".join(t for t in ((m.get("text") or m.get("transcription") or "") for m in despues
+                                         if not m.get("fromAI") and not m.get("fromMe"))
+                             if not RE_PREGUNTA_PRECIO.search(t) or RE_COMPRA_FIRME.search(t))
     escrita = cantidad_escrita(texto_despues)
     cantidad = fotos if (fotos and escrita > fotos * 2 and escrita < 12) else (escrita or fotos)
     total = promos.precio_total(cantidad if producto == "camisetas" else 0,
@@ -149,7 +156,7 @@ def analizar(contacto, mensajes):
         etapa = "Perdido"
     elif comprobante or bot_listo and cantidad or (cantidad and direccion and pago):
         etapa = "GestionarPedido"
-    elif cantidad or cotizado:
+    elif cantidad:
         etapa = "Pedido"
     elif i_catalogo >= 0 or RE_INTERES.search(todo_cliente + " " + titular):
         etapa = "Lead"

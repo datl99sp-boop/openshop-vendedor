@@ -156,3 +156,12 @@ Arreglos:
   sin asesora que volvía a escribir quedaba sin dueña y solo se veía en «Todas» (12/12: 13 chats sin leer así).
 - Ahora: todo chat sin asesora con mensajes sin leer se asigna por turno (uno y uno). El turno se lleva bien aunque
   se asignen varios chats viejos seguidos. Los 13 se asignaron el 12/12 (7 Yasly, 6 Ximena).
+
+## 12/12 — Fotos del producto correcto y «Pedido» solo con selección
+- Fotos: el producto lo decide primero lo que el cliente dijo en sus últimos 5 mensajes («camisetas blancas»);
+  un mensaje del bot con los DOS catálogos ya no cuenta como elección (…7584 pidió camisetas y le llegaron 69 fotos
+  de pantalonetas).
+- Etapa «Pedido»: una pregunta de precio («¿si pido 3 en qué precio quedan?», «¿cuánto valen 4?», «a cómo la media
+  docena») ya no cuenta como selección, y que el bot cotice no basta. Antes eso pasaba el chat a «Pedido» y a la hora
+  le llegaba «¿Seguimos con tu pedido? Solo me faltan tus datos» sin haber escogido nada (…8910). Si dice «quiero 3»,
+  «dame 3», «me llevo…», sí cuenta.

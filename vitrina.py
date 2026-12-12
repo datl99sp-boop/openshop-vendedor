@@ -162,11 +162,19 @@ def evaluar(tel, contacto, msgs, estado, catalogos, ahora=None):
     producto, talla = "", ""
     for m in msgs:
         if m.get("fromAI") or m.get("fromMe"):
-            for fid in re.findall(r"folders/([\w-]+)", m.get("text") or ""):
-                if fid in catalogos:
-                    producto, t = catalogos[fid]
-                    talla = t or talla
+            enlaces = [catalogos[f] for f in re.findall(r"folders/([\w-]+)", m.get("text") or "") if f in catalogos]
+            if len({p for p, _ in enlaces}) > 1:
+                continue   # mensaje con los dos catálogos: no dice cuál quiere (12/12, …7584 recibió pantalonetas)
+            for p, t in enlaces:
+                producto, talla = p, (t or talla)
     todo = " ".join((m.get("text") or m.get("transcription") or "").lower() for m in cliente)
+    # Lo que el cliente dijo en sus últimos mensajes manda sobre el último enlace que se le compartió.
+    reciente = " ".join((m.get("text") or m.get("transcription") or "").lower() for m in cliente[-5:])
+    dice_p, dice_c = "pantalonet" in reciente, bool(re.search(r"camis", reciente))
+    if dice_p != dice_c:
+        nuevo = "pantalonetas" if dice_p else "camisetas"
+        if nuevo != producto:
+            producto, talla = nuevo, ""
     if not producto:
         producto = "pantalonetas" if "pantalonet" in todo else "camisetas" if "camiset" in todo else ""
     if not producto:
