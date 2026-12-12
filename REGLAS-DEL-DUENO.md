@@ -135,3 +135,18 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
   la función se apaga sola (`vitsl:off`) y queda en el registro.
 - Revisión del 12/12 (269 chats leídos): 181 pidieron catálogo y 178 lo recibieron con enlace; los otros 3 fueron
   …7540 (este caso), …5471 (camisas manga larga → tienda, correcto) y …1777 (ya tenía el enlace; el bot preguntó cuál).
+
+## 12/12 — «Pidieron el catálogo y no mandó el link: es lo más importante»
+Revisión de 3 días (714 pedidos de catálogo en chats leídos; 43 sin enlace en 5 min):
+- 11/12 de 17:00 a 19:30: ~25 primeros mensajes del anuncio SIN respuesta del bot (las asesoras mandaron el enlace
+  15–30 min después). Causa: el flujo «asignar asesoras» de Logichat (ya INACTIVO). Hoy 12/12: 162 de 163 primeros
+  mensajes respondidos.
+- Mensaje del anuncio + otra cosa (audio, «¿a cómo media docena?»): el bot respondía solo lo otro, sin el enlace
+  (…8562, …3598, …6393). «Catalogo» después del enlace → preguntaba cuál en vez de mandarlo (…1777).
+Arreglos:
+- Prompt Bloque 53: el enlace sale SIEMPRE en esa misma respuesta; nunca «¿te gustaría ver el catálogo?»; si repite
+  «catálogo» se reenvía; sin producto claro → los dos enlaces. Respaldo: respaldos/prompt-antes-1797104254.txt.
+- Respaldo automático `catalogo.py`: en chats leídos, si pidió el catálogo y en 2 min no salió enlace de Drive ni
+  fotos, el sistema manda el enlace (pantalonetas, camisetas o los dos) con la promo de 3. No actúa si la asesora
+  tiene el chat o escribió en los últimos 30 min, si pide al por mayor/dama/niños/otro producto, o si ya se le mandó
+  en 3 h. En chats SIN LEER no puede saber si el bot respondió (no se abren), ahí queda el Bloque 53.

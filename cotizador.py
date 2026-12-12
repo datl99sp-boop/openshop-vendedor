@@ -88,7 +88,7 @@ def mensaje_mayor(producto, talla, n, total, tiene_direccion):
     return lineas
 
 
-RE_SISTEMA = re.compile(r"^(Diseño \d+|¡Buena elección|Te corrijo 🙏|¡Listo! Tus? |¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
+RE_SISTEMA = re.compile(r"^(Aquí tienes el catálogo de|Aquí tienes los catálogos|Diseño \d+|¡Buena elección|Te corrijo 🙏|¡Listo! Tus? |¡Claro! 📸|¿Cuáles te gustan|¡Hola! 👋 Te escribimos|"
                         r"¡Hola! 👋 Quedó pendiente|¡Excelente! 🔥 Con \d+|¡Hola! 👋 Te escribo de Open shop|"
                         r"🚚 Envío totalmente gratis|🎁 Y por tu compra|Para enviárte|Dato: con el Trío|Por solo \$|"
                         r"🛡️ Garantía extendida|🎁 Ya que tu pedido|¡Gracias! 🙌 Para despacharte|¿Pudiste ver los diseños|¿Te cargó bien el catálogo|Hola de nuevo 👋|¿Seguimos con tu pedido|Tu selección sigue aquí|Tu pedido completo:|La sumo a tu|Las sumo a tu|Listo, voy a revisar disponibilidad|Y pásame: Nombre|¿Confirmamos esta|¿En qué talla l)")

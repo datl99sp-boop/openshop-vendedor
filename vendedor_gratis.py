@@ -34,6 +34,7 @@ import revision
 import postventa
 import alertas
 import datos_pendientes
+import catalogo
 import seguimiento
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -536,6 +537,17 @@ def ronda_cotizar(args, estado):
                     estado["chk:" + tel] = conv.get("lastTs") or 0
                     print(f"{datetime.now():%H:%M:%S} 💰 venta: datos completos → {ventas_datos.ETAPA_VENTA}"
                           f" (${valor:,})" + ("" if args.cotizar else " (prueba)"))
+                    continue
+            if tel != despacho.BODEGA:
+                # Regla del dueño (12/12): pidió el catálogo y en 2 min nadie le mandó el enlace → se lo manda el sistema.
+                cat = catalogo.evaluar(tel, contacto, msgs, estado)
+                if cat:
+                    estado["catg:" + tel] = time.time()
+                    if args.cotizar:
+                        ok, _ = cotizador.enviar(tel, cat, contacto)
+                        print(f"{datetime.now():%H:%M:%S} 📒 pidió catálogo y no le llegó el enlace → enviado" + ("" if ok else " (no se pudo)"))
+                    else:
+                        print(f"{datetime.now():%H:%M:%S} 📒 (prueba) mandaría el catálogo")
                     continue
             pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
             if pedido_fotos:
