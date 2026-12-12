@@ -32,6 +32,8 @@ RE_DUDA = re.compile(r"\b(reclam\w*|no me ha llegado|no ha llegado|no me lleg\w*
                      r"cambio de talla|garant\w*|estafa|asesor\w*|persona real|humano|ll[aá]m(ame|enme)|urgente|"
                      r"transfer[ií]|comprobante|ya pagu[eé]|ya consign\w*|gu[ií]a|d[oó]nde (est[aá]|va) mi pedido|cancelar)",
                      re.I)
+# Regla del dueño (12/12): de dama solo hay unas camisetas largas y las atiende la asesora.
+RE_DAMA = re.compile(r"\b(dama|damas|mujer|mujeres|femenin\w*|para (mi )?(esposa|novia|señora|hija|mam[aá]))\b", re.I)
 REPETIR_S = 6 * 3600
 PLANTILLA = "aviso_asesora"   # categoría UTILIDAD, creada 06/12
 
@@ -49,6 +51,9 @@ def clasificar(c):
         return "pedido", "pasó a venta (GestionarPedido)"
     if not t:
         return None
+    # La vista previa casi siempre es el último mensaje del cliente (lastFromClient no es confiable).
+    if RE_DAMA.search(t) and not t.startswith(("¡Hola! 👋 Te escribimos", "Aviso interno")):
+        return "duda", "pregunta por ropa de dama (camisetas largas, las atiende la asesora)"
     if c.get("lastFromClient"):
         if _datos(t):
             return "pedido", "mandó sus datos de envío"

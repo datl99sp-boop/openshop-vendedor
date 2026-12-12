@@ -172,3 +172,13 @@ Arreglos:
   más grande y puede quedar justa, sostener la talla recomendada. Respaldo: respaldos/prompt-antes-1797108820.txt.
 - El chat se abría bien por la API (15 mensajes, 8 KB): el bloqueo era del panel. Se abrió a pedido del dueño
   (se le quitó el punto verde).
+
+## 12/12 — Ropa de dama (decisión del dueño)
+- «De damas sí vendemos, pero solamente unas camisetas largas. Cuando preguntan ropa de dama, toca dejar que el
+  asesor responda.»
+- Prompt Bloque 55: el bot dice una sola vez «¡Sí! 🙌 Para dama manejamos unas camisetas largas. Ya le paso tu mensaje
+  a una asesora…» y no da precios, tallas, modelos, tienda en línea ni catálogo de hombre. Se corrigió en su sitio la
+  excepción del Bloque 53 que mandaba dama a la tienda. Respaldos: prompt-antes-1797108895 / 1797108899.
+- Sistema: si la vista previa del cliente dice dama/mujer/para mi esposa/novia/hija…, sale el aviso «DUDA IMPORTANTE»
+  a la asesora del chat (plantilla aviso_asesora), también en chats sin leer. El respaldo del catálogo y la vitrina
+  no actúan en esos casos.
