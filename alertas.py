@@ -20,8 +20,8 @@ DESTINO = re.sub(r"\D", "", os.environ.get("ALERTA_ASESORA", ""))
 # 11/12: dos asesoras. Cada alerta va a la asesora dueña del chat (si no tiene número, a ALERTA_ASESORA).
 DESTINOS = {"yasly": DESTINO, "ximena": re.sub(r"\D", "", os.environ.get("ALERTA_ASESORA_XIMENA", ""))}
 NUMEROS_ASESORAS = {n for n in DESTINOS.values() if n}
-ASESORAS = [a.strip() for a in os.environ.get("VENDEDOR_ASESORAS", "Yasly,Ximena").split(",") if a.strip()]
-INICIO_REPARTO_MS = 1797028155192   # el dueño creó el flujo «asignar asesoras» (11/12 17:49)
+ASESORAS = [a.strip() for a in os.environ.get("VENDEDOR_ASESORAS", "Ximena,Yasly").split(",") if a.strip()]
+INICIO_REPARTO_MS = 1797035397210   # turnos estrictos desde el pedido del dueño (11/12)
 
 
 def destino(c):
@@ -197,7 +197,7 @@ def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
             log("(prueba) venta en chat sin leer: pasaría a GestionarPedido")
             continue
         etapa, _ = vd._etapa_y_asesor()
-        asesor = _elegir(convs, ahora)
+        asesor = _elegir(convs, ahora, estado)
         contacto = _contacto(tel)
         if not etapa or contacto is None:
             estado.pop("ventasl:" + tel, None)   # reintentar en la siguiente ronda
@@ -224,7 +224,7 @@ def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
 # ---------------------------------------------------------------------------------------------
 # Reparto mitad y mitad (11/12). El flujo «asignar asesoras» de Logichat (aleatorio Yasly/Ximena) deja
 # los chats con «🎲 Aleatorio» pero SIN asesora real. Aquí se asigna de verdad: cada chat nuevo (o con
-# «Aleatorio», o una venta sin asesora) va a la asesora que lleva menos chats en las últimas 24 h.
+# «Aleatorio», o una venta sin asesora) va por turnos: uno para Ximena, uno para Yasly, y así.
 # Un chat que ya tiene asesora no se cambia nunca. No abre chats.
 _ASES = {}
 
@@ -237,16 +237,21 @@ def _asesoras():
     return _ASES["lista"]
 
 
-def _elegir(convs, ahora):
+def _elegir(convs, ahora, estado=None):
+    """Turnos estrictos (pedido del dueño 11/12): uno para cada una, en orden (Ximena, Yasly, Ximena…)."""
     ases = _asesoras()
     if not ases:
         return None
-    desde = (ahora - 24 * 3600) * 1000
-    carga = {a["id"]: 0 for a in ases}
-    for c in convs:
-        if c.get("advisorId") in carga and (c.get("lastTs") or 0) >= desde:
-            carga[c["advisorId"]] += 1
-    return min(ases, key=lambda a: (carga[a["id"]], ases.index(a)))
+    if estado is None:
+        estado = _TURNO
+    ultima = estado.get("turno:ultima")
+    ids = [a["id"] for a in ases]
+    i = (ids.index(ultima) + 1) % len(ases) if ultima in ids else 0
+    estado["turno:ultima"] = ids[i]
+    return ases[i]
+
+
+_TURNO = {}
 
 
 def repartir(convs, estado, enviar, log=print, ahora=None):
@@ -265,7 +270,7 @@ def repartir(convs, estado, enviar, log=print, ahora=None):
         if ahora - estado.get("rep:" + tel, 0) < 600:
             continue   # se intentó hace poco
         estado["rep:" + tel] = ahora
-        a = _elegir(convs, ahora)
+        a = _elegir(convs, ahora, estado)
         if not a:
             return n
         if not enviar:
