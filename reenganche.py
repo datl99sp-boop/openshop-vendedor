@@ -39,7 +39,7 @@ def publico():
             continue
         if (c.get("stageName") or k.get("stageName") or "") in ETAPAS_EXCLUIR:
             continue
-        if k.get("advisorId") or k.get("iaDisabled") or c.get("closed"):
+        if k.get("iaDisabled") or c.get("closed"):   # (11/12) la asesora asignada por el reparto no excluye
             continue
         if re.search(r"\b(no|stop|basta)\b", (c.get("lastMsg") or "").strip().lower()) and len(c.get("lastMsg") or "") < 12:
             continue

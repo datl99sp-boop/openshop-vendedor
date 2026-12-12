@@ -70,7 +70,9 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
     """Devuelve (texto, clave) a enviar, o None. Deja en estado['segnext:'+tel] cuándo volver a mirar."""
     ahora = ahora or time.time()
     pasos = pasos if pasos is not None else reglas()
-    if not logichat.es_whatsapp(tel) or contacto.get("iaDisabled") or contacto.get("advisorId"):
+    # 11/12: con el reparto Yasly/Ximena TODO chat nuevo tiene asesora asignada; eso ya no significa que una
+    # persona lo atiende. La señal real es la IA apagada o que la asesora escribió (sentBy, más abajo).
+    if not logichat.es_whatsapp(tel) or contacto.get("iaDisabled"):
         return None
     msgs = [m for m in msgs if m.get("type") not in ("system", "reaction") and not re.match(r"asignado a:", _texto(m), re.I)]
     i_cli = max((i for i, m in enumerate(msgs) if not _saliente(m)), default=-1)
@@ -116,6 +118,9 @@ def evaluar(tel, contacto, msgs, estado, ahora=None, pasos=None):
     if re.search(r"qu[eé] talla", texto, re.I) and RE_TALLA.search(" ".join(_texto(m) for m in msgs if not _saliente(m))):
         estado["seg:" + tel] = {"lc": lc, "h": h, "n": hechos.get("n", 0)}
         return None   # ese paso le pregunta la talla y ya la dijo
+    if re.search(r"cat[aá]logo", texto, re.I) and not any("drive.google.com" in _texto(m) for m in msgs if _saliente(m)):
+        estado["seg:" + tel] = {"lc": lc, "h": h, "n": hechos.get("n", 0)}
+        return None   # (11/12) no preguntar «¿te cargó el catálogo?» si nunca se le mandó
     ult = max((m.get("ts") or 0) for m in despues) / 1000
     if ahora - ult < 45 * 60:
         estado["segnext:" + tel] = ult + 45 * 60
