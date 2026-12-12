@@ -6,8 +6,7 @@ import time
 
 import logichat
 
-CAM = {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900}
-PAN = {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900}
+from precios_fijos import CAMISETAS as CAM, PANTALONETAS as PAN   # precios blindados del dueño
 RE_REGISTRO = re.compile(r"qued[oó] registrad|resumen de tu pedido", re.I)
 RE_LINEA = re.compile(r"(\d+)\s+(camisetas?|pantalonetas?)([^\n$]{0,60}?)\$\s?([\d.]{5,9})", re.I)
 N = {"una": 1}

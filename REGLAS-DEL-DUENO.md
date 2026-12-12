@@ -1,3 +1,13 @@
+# 🔒 PRECIOS BLINDADOS (dueño, 12/12/2026) — NO CAMBIAR sin orden expresa del dueño
+«Esos son los precios correctos… ya no los confunda, téngalos blindados; hasta que yo no le diga corrige,
+literalmente no los corrija.»
+- CAMISETAS: 1 $99.900 · 2 $149.900 · 3 $189.900 · 4 $229.900 · 5 $269.900 · 6 $309.900
+- PANTALONETAS: 1 $89.900 · 2 $129.900 · 3 $159.900 · 4 $199.900 · 5 $239.900 · 6 $279.900
+- Fuente única en el código: `precios_fijos.py`. Al arrancar, el sistema compara todas las tablas (vendedor, promos,
+  cotizador) con esta; si alguna no cuadra, la vuelta se detiene sin escribirle a nadie.
+- Los mensajes oficiales del dueño (camisetas «🔥 ¡ARMA TU COMBO…» y pantalonetas «¡Hola! Soy Diego…») llevan estos
+  precios y no se reescriben.
+
 # Reglas del dueño para el vendedor de OpenShop
 
 Cada corrección que da el dueño se guarda aquí **y** se aplica en el prompt del Agente IA de Logichat

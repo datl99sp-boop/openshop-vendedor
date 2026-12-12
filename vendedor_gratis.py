@@ -36,6 +36,7 @@ import alertas
 import datos_pendientes
 import catalogo
 import revisar_precio
+import precios_fijos
 import seguimiento
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +63,12 @@ PRECIOS = {
     "camisetas": {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900},
     "pantalonetas": {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900},
 }
+precios_fijos.verificar(("vendedor PRECIOS camisetas", PRECIOS["camisetas"], "cam"),
+                       ("vendedor PRECIOS pantalonetas", PRECIOS["pantalonetas"], "pan"),
+                       ("promos camisetas", promos.PRECIOS["camisetas"], "cam"),
+                       ("promos pantalonetas", promos.PRECIOS["pantalonetas"], "pan"))
+assert cotizador.COMBO3 == {"camisetas": precios_fijos.CAMISETAS[3], "pantalonetas": precios_fijos.PANTALONETAS[3]}, \
+    "PRECIOS BLINDADOS: combo de 3 del cotizador no coincide"
 NUMEROS = {"una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
            "ocho": 8, "nueve": 9, "diez": 10, "docena": 12, "media docena": 6}
 RE_DIRECCION = re.compile(r"\b(calle|cll|cl|carrera|cra|kr|kra|diagonal|dg|transversal|tv|avenida|av|"
