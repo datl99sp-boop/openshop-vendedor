@@ -238,16 +238,15 @@ def _asesoras():
 
 
 def _elegir(convs, ahora, estado=None):
-    """Turnos estrictos (pedido del dueño 11/12): uno para cada una, en orden (Ximena, Yasly, Ximena…)."""
+    """Turnos estrictos (pedido del dueño 11/12): uno para cada una, en orden. El turno sale del chat nuevo
+    asignado más reciente de la lista (no del estado, que se puede perder entre rondas)."""
     ases = _asesoras()
     if not ases:
         return None
-    if estado is None:
-        estado = _TURNO
-    ultima = estado.get("turno:ultima")
     ids = [a["id"] for a in ases]
+    recientes = [c for c in convs if c.get("advisorId") in ids and (c.get("createdAt") or 0) >= INICIO_REPARTO_MS]
+    ultima = max(recientes, key=lambda c: c.get("createdAt") or 0)["advisorId"] if recientes else None
     i = (ids.index(ultima) + 1) % len(ases) if ultima in ids else 0
-    estado["turno:ultima"] = ids[i]
     return ases[i]
 
 
