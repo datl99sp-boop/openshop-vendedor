@@ -182,3 +182,19 @@ Arreglos:
 - Sistema: si la vista previa del cliente dice dama/mujer/para mi esposa/novia/hija…, sale el aviso «DUDA IMPORTANTE»
   a la asesora del chat (plantilla aviso_asesora), también en chats sin leer. El respaldo del catálogo y la vitrina
   no actúan en esos casos.
+
+## 12/12 — Precios: camisetas ≠ pantalonetas
+Revisión de ~1.900 precios dados por el bot (5 días). Casi todos bien; errores reales:
+- Precio con descuento de transferencia puesto como «pago al recibir» (…7959, …8769: 5 camisetas $256.405 en vez
+  de $269.900). Cantidad corrida (…8001: 3 camisetas $229.900; total de 6 en $419.800). 1 pantaloneta registrada en
+  $159.900 (…2301, debía $89.900). Mezcla con totales que cambiaban en cada mensaje (…5387).
+- Cambio de producto: en chats de pantalonetas, a «¿qué precio tienen?» o «a cómo es» respondía la tabla de
+  camisetas (…8400, …3695); cuando la asesora mandó solo el enlace de pantalonetas y el cliente dijo «L» o saludó,
+  el bot mandó el catálogo de camisetas (…7577, …6489). Al revés en …5516.
+Arreglos:
+- Prompt Bloque 56: identificar el producto (anuncio, enlace enviado aunque sea de la asesora, palabras del cliente)
+  antes de dar precio; tabla de ese producto; no cambiar de producto por una talla o un saludo; cantidad exacta;
+  contraentrega = tabla, 5 % solo con transferencia. Respaldo: respaldos/prompt-antes-1797117624.txt.
+- Sistema `revisar_precio.py`: cuando el bot registra un pedido de un solo producto (1–6 prendas) con un valor que no
+  es el de la tabla, deja nota «⚠️ REVISAR PRECIO… corregir antes de despachar» y «👀 Por revisar». No le escribe al
+  cliente. Con los datos de la semana habría marcado …7959, …8769 y …2301.

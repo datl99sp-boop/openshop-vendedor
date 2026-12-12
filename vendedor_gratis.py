@@ -35,6 +35,7 @@ import postventa
 import alertas
 import datos_pendientes
 import catalogo
+import revisar_precio
 import seguimiento
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -538,6 +539,9 @@ def ronda_cotizar(args, estado):
                 cambios = revision.actualizar(tel, contacto, msgs, estado)
                 if cambios:
                     print(f"{datetime.now():%H:%M:%S} 🏷️ " + ", ".join(cambios))
+            if tel != despacho.BODEGA and args.modo == "sombra":
+                if revisar_precio.revisar(tel, contacto, msgs, estado, aplicar=args.cotizar):
+                    print(f"{datetime.now():%H:%M:%S} ⚠️ pedido con precio que no cuadra → nota y «Por revisar»")
             if tel != despacho.BODEGA:
                 valor = ventas_datos.revisar(tel, contacto, msgs, enviar=args.cotizar)
                 if valor is not None:
