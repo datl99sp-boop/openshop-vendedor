@@ -198,3 +198,11 @@ Arreglos:
 - Sistema `revisar_precio.py`: cuando el bot registra un pedido de un solo producto (1–6 prendas) con un valor que no
   es el de la tabla, deja nota «⚠️ REVISAR PRECIO… corregir antes de despachar» y «👀 Por revisar». No le escribe al
   cliente. Con los datos de la semana habría marcado …7959, …8769 y …2301.
+
+## 12/12 — Mensaje oficial de pantalonetas (texto del dueño)
+- El dueño mandó el texto «¡Hola! Soy Diego, de OpenShop 👋🩳 … 1 por $89.900 … 6 por $279.900 … videollamada…».
+- Prompt Bloque 57: en chats de pantalonetas, ese mensaje exacto es la bienvenida (una vez) y la respuesta a
+  «¿precios?»; si ya se mandó, solo la tabla. Reemplaza el formato del Bloque 16/sección 101 solo para pantalonetas.
+  Respaldo: respaldos/prompt-antes-1797117806.txt.
+- El respaldo del catálogo (`catalogo.py`) manda ese mismo texto en pantalonetas.
+- Pendiente con el dueño: el bot se presenta como «Yasly» en el resto (sección 801); este texto dice «Diego».

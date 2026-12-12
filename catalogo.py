@@ -14,6 +14,16 @@ import cotizador
 
 CAMISETAS = "https://drive.google.com/drive/folders/1176RBml-iZ8YWebqljY6ZEgiHbsrBlX8"
 PANTALONETAS = "https://drive.google.com/drive/folders/1NRKi64OJZX-moYbtIEI-VIxilm6RSSy2"
+# Texto oficial del dueño (12/12) para pantalonetas.
+MENSAJE_PANTALONETAS = (
+    "¡Hola! Soy Diego, de OpenShop 👋🩳\n\n"
+    "Te ayudo a elegir tu talla y armar tu pedido. Puedes combinar las pantalonetas que más te gusten:\n\n"
+    "1 por $89.900\n2 por $129.900\n⭐ 3 por $159.900 — el pack más elegido\n4 por $199.900\n5 por $239.900\n6 por $279.900\n\n"
+    "🚚 Envío gratis en Colombia\n💵 Pagas cuando recibes\n\n"
+    "📲 Mira el catálogo aquí:\n" + PANTALONETAS + "\n\n"
+    "Envíame tu talla y las fotos de tus favoritas para confirmarte disponibilidad. Si no puedes abrir el catálogo, "
+    "dime tu talla y te envío las opciones por aquí.\n\n"
+    "También podemos mostrarte la tela y los acabados por videollamada desde nuestra tienda o bodega 😊")
 ESPERA_S = 120          # tiempo que se le da al bot para responder
 MAX_S = 30 * 60         # pedidos más viejos ya no se atienden por aquí
 
@@ -67,8 +77,7 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
         return None   # la asesora estaba atendiendo este chat hace poco
     pant, cam = "pantalonet" in rafaga, bool(re.search(r"camis", rafaga))   # «camisas» = camisetas (Bloque 51)
     if pant and not cam:
-        return ("Aquí tienes el catálogo de pantalonetas 👇\n" + PANTALONETAS +
-                "\n\n🔥 3 por $159.900, con envío gratis y pagas al recibir.\n\n¿Qué talla de jean usas? 😉")
+        return MENSAJE_PANTALONETAS
     if cam and not pant:
         return ("Aquí tienes el catálogo de camisetas 👇\n" + CAMISETAS +
                 "\n\n🔥 3 por $189.900, con envío gratis y pagas al recibir.\n\n¿Qué talla usas? 😉")
