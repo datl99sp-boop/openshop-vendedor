@@ -46,6 +46,7 @@ SILENCIOSO = os.environ.get("VENDEDOR_SILENCIOSO") == "1"
 
 CATALOGOS = {
     "1176RBml-iZ8YWebqljY6ZEgiHbsrBlX8": ("camisetas", ""),
+    "1ZLjxdOJeHWhV7LaFEFw0MbyH1s5yOUhI": ("camisetas", ""),   # catálogo general del mensaje oficial de camisetas
     "1g1z4k37fLXJxi3HvHi-gk_B1wHfr57vg": ("camisetas", "M"),
     "1S2S-zyLIFFT_CCmRWhdCmKeJHLcvEcuM": ("camisetas", "L"),
     "1nbo0TxS901J_hhcUSfv1NsjFVk8Av76J": ("camisetas", "XL"),
@@ -560,6 +561,15 @@ def ronda_cotizar(args, estado):
                     else:
                         print(f"{datetime.now():%H:%M:%S} 📒 (prueba) mandaría el catálogo")
                     continue
+            if tel != despacho.BODEGA:
+                # Pedido del dueño (12/12): si el bot escribió un precio fuera de la tabla, se corrige de una.
+                fix = revisar_precio.corregir(tel, contacto, msgs, estado)
+                if fix:
+                    if args.cotizar:
+                        ok, _ = cotizador.enviar(tel, fix, contacto)
+                        print(f"{datetime.now():%H:%M:%S} 💲 precio corregido al cliente" + ("" if ok else " (no se pudo)"))
+                    else:
+                        print(f"{datetime.now():%H:%M:%S} 💲 (prueba) {fix}")
             pedido_fotos = vitrina.evaluar(tel, contacto, msgs, estado, CATALOGOS) if args.vitrina else None
             if pedido_fotos:
                 carpetas, prod, talla, ts_ped = pedido_fotos

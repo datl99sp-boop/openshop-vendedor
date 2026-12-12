@@ -206,3 +206,15 @@ Arreglos:
   Respaldo: respaldos/prompt-antes-1797117806.txt.
 - El respaldo del catálogo (`catalogo.py`) manda ese mismo texto en pantalonetas.
 - Pendiente con el dueño: el bot se presenta como «Yasly» en el resto (sección 801); este texto dice «Diego».
+
+## 12/12 — Mensaje oficial de camisetas y precios sin errores
+- El dueño mandó «🔥 ¡ARMA TU COMBO DE CAMISETAS PREMIUM! … 1 por $99.900 … 6 por $309.900 … 5% transferencia …
+  catálogo general (1ZLjxdO…)». Prompt Bloque 58: ese texto exacto es la bienvenida en camisetas y la respuesta a
+  «¿precios?»; más una REGLA FINAL DE PRECIOS con las dos tablas y el paso a paso (qué producto, cuántas, esa tabla).
+  Respaldo: respaldos/prompt-antes-1797117902.txt. Ojo: el enlace es el catálogo GENERAL (camisas, jeans, tenis,
+  gorras, camisetas…), así lo pidió el dueño.
+- `catalogo.py` manda ese mismo texto en camisetas; 1ZLjxdO… cuenta como chat de camisetas en el sistema.
+- Corrección en vivo (`revisar_precio.corregir`): si el bot escribe «N camisetas/pantalonetas … $X» con X fuera de la
+  tabla (un producto, 1–6, sin transferencia/mayor/mezcla), el sistema manda enseguida «Te corrijo 🙏 N … te quedan en
+  $Y, con envío gratis y pagas al recibir». Repasado con 2.607 mensajes del bot de la semana: habría corregido 6, los 6
+  errores reales, y ningún precio bueno. Solo en chats leídos (los sin leer no se abren).

@@ -68,3 +68,47 @@ def revisar(tel, contacto, msgs, estado, aplicar=True):
                 pass
         return nota
     return None
+
+
+# ── Corrección en vivo (pedido del dueño 12/12: «no equivocarse en precios») ────────────────────────────
+RE_NO_CORREGIR = re.compile(r"transfer|mayor|c/u|cada una|docena|descuento|5 ?%", re.I)
+RE_CANT = re.compile(r"(\d+)\s+(camisetas?|pantalonetas?)([^\n$]{0,50}?)\$\s?([\d.]{5,9})", re.I)
+
+
+def correccion(texto):
+    """Si un mensaje del bot dice «N camisetas/pantalonetas … $X» con un X que no es el de la tabla, el texto
+    corregido; si no, None. Solo casos claros: un producto, 1-6 prendas, sin transferencia/mayor/mezcla."""
+    if RE_NO_CORREGIR.search(texto):
+        return None
+    if re.search(r"camiset", texto, re.I) and re.search(r"pantalonet", texto, re.I):
+        return None
+    hallados = RE_CANT.findall(texto)
+    if len({(n, p.lower()[:3]) for n, p, _, _ in hallados}) != 1 or re.search(r"\d", hallados[0][2]):
+        return None
+    n, prod, _, val = hallados[0]
+    n, val = int(n), int(val.replace(".", ""))
+    tabla = CAM if prod.lower().startswith("cam") else PAN
+    if n not in tabla or abs(tabla[n] - val) <= 5:
+        return None
+    nombre = ("camiseta" if n == 1 else "camisetas") if tabla is CAM else ("pantaloneta" if n == 1 else "pantalonetas")
+    precio = f"{tabla[n]:,}".replace(",", ".")
+    verbo = "te queda" if n == 1 else "te quedan"
+    return f"Te corrijo 🙏 {n} {nombre} {verbo} en ${precio}, con envío gratis y pagas al recibir."
+
+
+def corregir(tel, contacto, msgs, estado, ahora=None):
+    """Texto de corrección para el último mensaje del bot (máx. 15 min), una vez por mensaje."""
+    ahora = ahora or time.time()
+    if contacto.get("iaDisabled"):
+        return None
+    for m in reversed(msgs[-8:]):
+        if not m.get("fromAI"):
+            continue
+        if ahora - (m.get("ts") or 0) / 1000 > 900:
+            return None
+        clave = f"precio:c:{tel}:{m.get('ts')}"
+        if estado.get(clave):
+            return None
+        estado[clave] = ahora
+        return correccion(m.get("text") or "")
+    return None
