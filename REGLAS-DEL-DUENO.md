@@ -165,3 +165,10 @@ Arreglos:
   docena») ya no cuenta como selección, y que el bot cotice no basta. Antes eso pasaba el chat a «Pedido» y a la hora
   le llegaba «¿Seguimos con tu pedido? Solo me faltan tus datos» sin haber escogido nada (…8910). Si dice «quiero 3»,
   «dame 3», «me llevo…», sí cuenta.
+
+## 12/12 — Cliente de talla grande (…2476, Efrain)
+- Dijo cintura 144 cm alrededor, 120 kg, 1,74 m; el bot le recomendó M, luego S, luego XL. Prompt Bloque 54: vuelta de
+  cintura ≈ ancho × 2 (XXL ≈ 78 cm), nunca bajar de talla a quien dice ser grande, decir con honestidad que XXL es la
+  más grande y puede quedar justa, sostener la talla recomendada. Respaldo: respaldos/prompt-antes-1797108820.txt.
+- El chat se abría bien por la API (15 mensajes, 8 KB): el bloqueo era del panel. Se abrió a pedido del dueño
+  (se le quitó el punto verde).
