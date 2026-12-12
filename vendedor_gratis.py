@@ -407,6 +407,8 @@ def ronda_cotizar(args, estado):
     if args.modo == "sombra":
         # Alertas a la asesora (pedidos y dudas importantes) sin abrir ningún chat.
         try:
+            alertas.repartir(convs_ok, estado, enviar=args.cotizar,
+                             log=lambda t: print(f"{datetime.now():%H:%M:%S} 👥 {t}"))
             alertas.ventas_sin_leer(convs_ok, estado, enviar=args.cotizar,
                                     log=lambda t: print(f"{datetime.now():%H:%M:%S} 💰 {t}"))
             alertas.revisar(convs_ok, estado, enviar=args.cotizar,

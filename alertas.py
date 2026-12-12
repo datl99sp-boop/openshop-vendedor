@@ -17,6 +17,15 @@ import logichat
 import ventas_datos as vd
 
 DESTINO = re.sub(r"\D", "", os.environ.get("ALERTA_ASESORA", ""))
+# 11/12: dos asesoras. Cada alerta va a la asesora dueña del chat (si no tiene número, a ALERTA_ASESORA).
+DESTINOS = {"yasly": DESTINO, "ximena": re.sub(r"\D", "", os.environ.get("ALERTA_ASESORA_XIMENA", ""))}
+NUMEROS_ASESORAS = {n for n in DESTINOS.values() if n}
+ASESORAS = [a.strip() for a in os.environ.get("VENDEDOR_ASESORAS", "Yasly,Ximena").split(",") if a.strip()]
+INICIO_REPARTO_MS = 1797028155192   # el dueño creó el flujo «asignar asesoras» (11/12 17:49)
+
+
+def destino(c):
+    return DESTINOS.get((c.get("advisorName") or "").strip().lower()) or DESTINO
 RE_PEDIDO_BOT = re.compile(r"pedido qued[oó] registrad", re.I)
 RE_ASESOR_BOT = re.compile(r"(le aviso|ya le paso|te comunico|te paso) (al|con (el|un|una)) asesor", re.I)
 RE_DUDA = re.compile(r"\b(reclam\w*|no me ha llegado|no ha llegado|no me lleg\w*|devoluci\w*|devolver|cambiar|"
@@ -68,7 +77,7 @@ def _limpio(t, n):
     return (re.sub(r"\s+", " ", t or "").strip() or "-")[:n]
 
 
-def por_plantilla(c, tipo, motivo):
+def por_plantilla(c, tipo, motivo, para=None):
     """Envía la alerta con la plantilla de utilidad aprobada (sirve aunque la asesora no haya escrito en 24 h)."""
     ultimo = _limpio(c.get("lastMsg"), 100)
     params = ["PEDIDO NUEVO" if tipo == "pedido" else "DUDA IMPORTANTE",
@@ -77,7 +86,7 @@ def por_plantilla(c, tipo, motivo):
               _limpio(f"{motivo}: {ultimo}", 200)]
     comp = [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}]
     st, res = logichat.request("POST", "/cliente/meta/templates/send",
-                               {"to": DESTINO, "templateName": PLANTILLA, "language": "es", "components": comp})
+                               {"to": para or DESTINO, "templateName": PLANTILLA, "language": "es", "components": comp})
     if not (st == 200 and isinstance(res, dict) and res.get("ok")):
         print(f"plantilla aviso_asesora no salió: {st} {str(res)[:200]}")
         return False
@@ -90,7 +99,7 @@ def revisar(convs, estado, enviar, log=print, ahora=None):
     salieron = 0
     for c in convs:
         tel = c.get("from") or ""
-        if not tel or tel == DESTINO or ahora - (c.get("lastTs") or 0) / 1000 > 3600:
+        if not tel or tel in NUMEROS_ASESORAS or ahora - (c.get("lastTs") or 0) / 1000 > 3600:
             continue
         r = clasificar(c)
         if not r:
@@ -106,15 +115,16 @@ def revisar(convs, estado, enviar, log=print, ahora=None):
         if estado.get("alerta:init") is None:
             continue   # primera ronda: solo marcar
         texto = mensaje(c, tipo, motivo)
-        if enviar and DESTINO:
+        para = destino(c)
+        if enviar and para:
             # Primero la plantilla de utilidad aviso_asesora: llega aunque ella no haya escrito en 24 h.
             # (El texto libre devuelve 200 pero Meta lo marca «failed» con la ventana cerrada: 06/12 se
             # perdieron así todas las alertas.)
-            ok = por_plantilla(c, tipo, motivo)
+            ok = por_plantilla(c, tipo, motivo, para)
             if not ok:
-                st, res = logichat.request("POST", f"/cliente/meta/send/{DESTINO}", {"to": DESTINO, "text": texto})
+                st, res = logichat.request("POST", f"/cliente/meta/send/{para}", {"to": para, "text": texto})
                 ok = st == 200 and isinstance(res, dict) and res.get("ok", True) and not res.get("windowClosed")
-            log(f"alerta {tipo} → asesora" + ("" if ok else " (no salió: ventana cerrada y plantilla no disponible)"))
+            log(f"alerta {tipo} → {c.get('advisorName') or 'asesora'}" + ("" if ok else " (no salió: ventana cerrada y plantilla no disponible)"))
             if not ok:
                 estado[clave] = ahora - REPETIR_S + 600   # reintentar en 10 min
                 continue
@@ -166,22 +176,9 @@ def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
     """Pasa a venta los chats sin leer donde el cliente ya mandó sus datos. Devuelve cuántos."""
     ahora = ahora or time.time()
     movidos = 0
-    for c in convs:   # venta sin asesora (p. ej. la movieron a mano o el flujo no la asignó): a la asesora
-        tel = c.get("from") or ""
-        if (enviar and tel and (c.get("stageName") or "") == vd.ETAPA_VENTA and not c.get("advisorId")
-                and ahora - estado.get("sinasesor:" + tel, 0) > 3600):
-            estado["sinasesor:" + tel] = ahora
-            _, asesor = vd._etapa_y_asesor()
-            if asesor:
-                st, _ = logichat.request("PATCH", f"/api/contacts/{tel}",
-                                         {"advisorId": asesor["id"], "advisorName": asesor["name"],
-                                          "updatedAt": int(ahora * 1000)})
-                if st == 200:
-                    c.update(advisorId=asesor["id"], advisorName=asesor["name"])
-                    log(f"venta sin asesora → {asesor['name']}")
     for c in convs:
         tel = c.get("from") or ""
-        if not tel or tel == DESTINO or not c.get("unread"):
+        if not tel or tel in NUMEROS_ASESORAS or not c.get("unread"):
             continue
         if (c.get("stageName") or "") not in vd.ETAPAS_ANTES or estado.get("ventasl:" + tel):
             continue
@@ -199,7 +196,8 @@ def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
         if not enviar:
             log("(prueba) venta en chat sin leer: pasaría a GestionarPedido")
             continue
-        etapa, asesor = vd._etapa_y_asesor()
+        etapa, _ = vd._etapa_y_asesor()
+        asesor = _elegir(convs, ahora)
         contacto = _contacto(tel)
         if not etapa or contacto is None:
             estado.pop("ventasl:" + tel, None)   # reintentar en la siguiente ronda
@@ -221,3 +219,67 @@ def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
         if not estado[k] or ahora - estado[k][-1][0] > PREVIA_S:
             del estado[k]
     return movidos
+
+
+# ---------------------------------------------------------------------------------------------
+# Reparto mitad y mitad (11/12). El flujo «asignar asesoras» de Logichat (aleatorio Yasly/Ximena) deja
+# los chats con «🎲 Aleatorio» pero SIN asesora real. Aquí se asigna de verdad: cada chat nuevo (o con
+# «Aleatorio», o una venta sin asesora) va a la asesora que lleva menos chats en las últimas 24 h.
+# Un chat que ya tiene asesora no se cambia nunca. No abre chats.
+_ASES = {}
+
+
+def _asesoras():
+    if not _ASES:
+        st, lista = logichat.request("GET", "/api/advisors")
+        por_nombre = {(a.get("name") or "").lower(): a for a in (lista if isinstance(lista, list) else [])}
+        _ASES["lista"] = [por_nombre[n.lower()] for n in ASESORAS if n.lower() in por_nombre]
+    return _ASES["lista"]
+
+
+def _elegir(convs, ahora):
+    ases = _asesoras()
+    if not ases:
+        return None
+    desde = (ahora - 24 * 3600) * 1000
+    carga = {a["id"]: 0 for a in ases}
+    for c in convs:
+        if c.get("advisorId") in carga and (c.get("lastTs") or 0) >= desde:
+            carga[c["advisorId"]] += 1
+    return min(ases, key=lambda a: (carga[a["id"]], ases.index(a)))
+
+
+def repartir(convs, estado, enviar, log=print, ahora=None):
+    """Asigna los chats sin asesora real. Devuelve cuántos."""
+    ahora = ahora or time.time()
+    n = 0
+    for c in sorted(convs, key=lambda c: c.get("createdAt") or 0):
+        tel = c.get("from") or ""
+        if not tel or tel in NUMEROS_ASESORAS or c.get("advisorId"):
+            continue
+        nuevo = (c.get("createdAt") or 0) >= INICIO_REPARTO_MS
+        aleatorio = "aleatorio" in (c.get("advisorName") or "").lower()
+        venta = (c.get("stageName") or "") == vd.ETAPA_VENTA
+        if not (nuevo or aleatorio or venta):
+            continue
+        if ahora - estado.get("rep:" + tel, 0) < 600:
+            continue   # se intentó hace poco
+        estado["rep:" + tel] = ahora
+        a = _elegir(convs, ahora)
+        if not a:
+            return n
+        if not enviar:
+            log(f"(prueba) repartiría a {a['name']}")
+            c.update(advisorId=a["id"], advisorName=a["name"])
+            n += 1
+            continue
+        st, _ = logichat.request("PATCH", f"/api/contacts/{tel}",
+                                 {"advisorId": a["id"], "advisorName": a["name"], "updatedAt": int(ahora * 1000)})
+        if st == 200:
+            c.update(advisorId=a["id"], advisorName=a["name"])
+            n += 1
+    if n and enviar:
+        log(f"reparto: {n} chat(s) asignados")
+    for k in [k for k in estado if k.startswith("rep:") and ahora - estado[k] > 86400]:
+        del estado[k]
+    return n

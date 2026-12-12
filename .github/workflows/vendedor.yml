@@ -39,6 +39,7 @@ jobs:
           LOGICHAT_LICENSE_KEY: ${{ secrets.LOGICHAT_LICENSE_KEY }}
           BODEGA_TELEFONO: ${{ secrets.BODEGA_TELEFONO }}
           ALERTA_ASESORA: ${{ secrets.ALERTA_ASESORA }}
+          ALERTA_ASESORA_XIMENA: ${{ secrets.ALERTA_ASESORA_XIMENA }}
           META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
           VENDEDOR_SILENCIOSO: "1"
           TZ: America/Bogota
