@@ -245,7 +245,11 @@ def _elegir(convs, ahora, estado=None):
         return None
     ids = [a["id"] for a in ases]
     recientes = [c for c in convs if c.get("advisorId") in ids and (c.get("createdAt") or 0) >= INICIO_REPARTO_MS]
-    ultima = max(recientes, key=lambda c: c.get("createdAt") or 0)["advisorId"] if recientes else None
+    ult = max(recientes, key=lambda c: c.get("createdAt") or 0) if recientes else None
+    ultima = ult["advisorId"] if ult else None
+    # Un chat viejo asignado en esta misma corrida no cambia el createdAt más reciente: el turno se lleva aquí.
+    if _TURNO.get("id") in ids and _TURNO.get("ts", 0) >= ((ult or {}).get("createdAt") or 0):
+        ultima = _TURNO["id"]
     i = (ids.index(ultima) + 1) % len(ases) if ultima in ids else 0
     return ases[i]
 
@@ -264,7 +268,10 @@ def repartir(convs, estado, enviar, log=print, ahora=None):
         nuevo = (c.get("createdAt") or 0) >= INICIO_REPARTO_MS
         aleatorio = "aleatorio" in (c.get("advisorName") or "").lower()
         venta = (c.get("stageName") or "") == vd.ETAPA_VENTA
-        if not (nuevo or aleatorio or venta):
+        # 12/12: cliente viejo (de antes del reparto) que vuelve a escribir: sin asesora no sale en el filtro
+        # de Yasly ni de Ximena y se queda solo en «Todas». Si tiene mensajes sin leer, se le asigna por turno.
+        escribe = bool(c.get("unread")) and logichat.es_whatsapp(tel)
+        if not (nuevo or aleatorio or venta or escribe):
             continue
         if ahora - estado.get("rep:" + tel, 0) < 600:
             continue   # se intentó hace poco
@@ -275,12 +282,14 @@ def repartir(convs, estado, enviar, log=print, ahora=None):
         if not enviar:
             log(f"(prueba) repartiría a {a['name']}")
             c.update(advisorId=a["id"], advisorName=a["name"])
+            _TURNO.update(id=a["id"], ts=int(time.time() * 1000))
             n += 1
             continue
         st, _ = logichat.request("PATCH", f"/api/contacts/{tel}",
                                  {"advisorId": a["id"], "advisorName": a["name"], "updatedAt": int(ahora * 1000)})
         if st == 200:
             c.update(advisorId=a["id"], advisorName=a["name"])
+            _TURNO.update(id=a["id"], ts=int(time.time() * 1000))
             n += 1
     if n and enviar:
         log(f"reparto: {n} chat(s) asignados")

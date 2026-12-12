@@ -150,3 +150,9 @@ Arreglos:
   fotos, el sistema manda el enlace (pantalonetas, camisetas o los dos) con la promo de 3. No actúa si la asesora
   tiene el chat o escribió en los últimos 30 min, si pide al por mayor/dama/niños/otro producto, o si ya se le mandó
   en 3 h. En chats SIN LEER no puede saber si el bot respondió (no se abren), ahí queda el Bloque 53.
+
+## 12/12 — Chats que se quedaban solo en «Todas»
+- Yasly y Ximena miran solo su filtro. El reparto asignaba solo chats NUEVOS (desde el 11/12): un cliente viejo
+  sin asesora que volvía a escribir quedaba sin dueña y solo se veía en «Todas» (12/12: 13 chats sin leer así).
+- Ahora: todo chat sin asesora con mensajes sin leer se asigna por turno (uno y uno). El turno se lleva bien aunque
+  se asignen varios chats viejos seguidos. Los 13 se asignaron el 12/12 (7 Yasly, 6 Ximena).
