@@ -201,3 +201,51 @@ def talla_en_texto(texto, producto):
     if j and producto == "pantalonetas":
         return JEAN_A_TALLA[j.group(1)]
     return ""
+
+
+# ── Chats SIN LEER (punto verde) ─────────────────────────────────────────────────────────────────────
+# Regla del dueño (06/12): un chat sin leer NUNCA se abre. Antes, si el cliente pedía las fotos en un chat
+# sin leer, el bot de Logichat le decía «ya te mando las fotos» y no llegaba nada hasta que la asesora abría
+# el chat (12/12, …7540: 37 min esperando). Ahora se decide con las VISTAS PREVIAS de la lista de chats
+# (alertas.ventas_sin_leer las guarda en estado["previa:"+tel]); enviar no abre el chat.
+# Seguro: después del primer envío se revisa que el chat siga sin leer; si el envío le quitó el punto verde,
+# esta función se apaga sola (estado["vitsl:off"]) y queda en el registro.
+
+# Pide fotos de algo que este chat no vende (suéter, buso, jean...): el bot le da la tienda, no se mandan camisetas.
+RE_OTRO_PRODUCTO = re.compile(r"su[eé]ter|sueter|bu[sz][oó]n?|chaqueta|chompa|hoodie|jeans?\b(?!,?\s*(talla\s*)?\d)|pantal[oó]n\b|zapat|tenis|gorra|"
+                              r"manga larga|camisas? (de botones|formal|manga)|bermuda|perfume|reloj|dama|mujer", re.I)
+
+
+def evaluar_sin_leer(tel, estado, catalogos, ahora=None):
+    """Con las vistas previas de un chat sin leer: (carpetas, producto, talla, ts_pedido) o None."""
+    ahora = ahora or time.time()
+    if estado.get("vitsl:off") or not logichat.es_whatsapp(tel):
+        return None
+    previas = [(ts, t) for ts, t in estado.get("previa:" + tel, []) if ahora - ts < 3 * 3600]
+    ya = estado.get("vit:" + tel, 0) / 1000
+    if (estado.get("vitn:" + tel) or {}).get("ts", 0) / 1000 > ahora - 3 * 3600:
+        return None   # ya se le mandaron las fotos en estas 3 horas
+    pedidos = [ts for ts, t in previas if ts > ya and RE_PIDE_FOTOS.search(t) and not RE_YA_MANDE.search(t)
+               and not RE_OTRO_PRODUCTO.search(t)]
+    if not pedidos:
+        return None
+    todo = " ".join(t.lower() for _, t in previas)
+    producto = "pantalonetas" if "pantalonet" in todo else "camisetas" if re.search(r"camis", todo) else ""
+    if not producto:
+        return None
+    talla = next((x for x in (talla_en_texto(t, producto) for _, t in reversed(previas)) if x), "")
+    if not talla:
+        return None   # el bot le pregunta la talla; cuando la diga, la siguiente vista previa la trae
+    carpetas = [f for f, (p, t) in catalogos.items() if p == producto and t == talla]
+    if not carpetas:
+        return None
+    return carpetas, producto, talla, int(max(pedidos) * 1000)
+
+
+def sigue_sin_leer(tel):
+    st, convs = logichat._crudo("GET", "/cliente/meta/conversations")
+    if isinstance(convs, dict):
+        convs = convs.get("conversations") or []
+    if st != 200 or not isinstance(convs, list):
+        return None
+    return next((bool(c.get("unread")) for c in convs if c.get("from") == tel), None)

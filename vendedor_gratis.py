@@ -358,6 +358,44 @@ def _vitrina_fondo(tel, carpetas, prod, talla, estado, quien):
         print(f"{datetime.now():%H:%M:%S} ! vitrina fallida: {type(e).__name__}")
 
 
+def _vitrina_sin_leer_fondo(tel, carpetas, prod, talla, estado, quien, probar):
+    _vitrina_fondo(tel, carpetas, prod, talla, estado, quien)
+    if probar:
+        sigue = vitrina.sigue_sin_leer(tel)
+        estado["vitsl:probado"] = int(time.time())
+        if sigue is False:
+            estado["vitsl:off"] = True
+            print(f"{datetime.now():%H:%M:%S} ⚠️ vitrina sin leer: el envío le quitó el punto verde → función APAGADA")
+        else:
+            print(f"{datetime.now():%H:%M:%S} 🖼️ vitrina sin leer: el chat sigue sin leer (punto verde intacto)")
+
+
+def vitrina_sin_leer(convs, estado, args):
+    """Fotos pedidas en chats SIN LEER, decididas con las vistas previas (sin abrir el chat)."""
+    for c in convs:
+        tel = c["from"]
+        if not c.get("unread") or tel == despacho.BODEGA or tel in alertas.NUMEROS_ASESORAS or c.get("closed"):
+            continue
+        pedido = vitrina.evaluar_sin_leer(tel, estado, CATALOGOS)
+        if not pedido:
+            continue
+        carpetas, prod, talla, ts_ped = pedido
+        estado["vit:" + tel] = ts_ped
+        quien = "chat sin leer" if SILENCIOSO else tel
+        if not args.cotizar:
+            print(f"{datetime.now():%H:%M:%S} 🖼️ (prueba) enviaría fotos de {prod} {talla} a {quien}")
+            continue
+        contacto = alertas._contacto(tel) or {}
+        if contacto.get("iaDisabled"):
+            continue   # la asesora tiene el chat
+        estado["vitn:" + tel] = {"ts": int(time.time() * 1000), "producto": prod, "refs": []}
+        probar = not estado.get("vitsl:probado")
+        _HILOS_VITRINA.append(_POOL_VITRINA.submit(_vitrina_sin_leer_fondo, tel, carpetas, prod, talla,
+                                                   estado, quien, probar))
+        if probar:
+            break   # el primero va solo, para comprobar que no le quita el punto verde
+
+
 def _crm_fondo(args, estado):
     try:
         ronda(args, estado)
@@ -413,6 +451,8 @@ def ronda_cotizar(args, estado):
                                     log=lambda t: print(f"{datetime.now():%H:%M:%S} 💰 {t}"))
             alertas.revisar(convs_ok, estado, enviar=args.cotizar,
                             log=lambda t: print(f"{datetime.now():%H:%M:%S} 🔔 {t}"))
+            if args.vitrina:
+                vitrina_sin_leer(convs_ok, estado, args)
         except Exception as e:  # noqa: BLE001
             print(f"{datetime.now():%H:%M:%S} ! alertas: {type(e).__name__}")
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA

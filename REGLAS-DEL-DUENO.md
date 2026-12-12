@@ -123,3 +123,15 @@ se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se
 - **Bloque 52 (11/12, revisión de 107 chats)**: el producto no cambia solo (talla o «precio» sueltos = el producto del chat); precios solo de la tabla, sin multiplicar combos; no preguntar lo ya dicho; no inventar (todas las tallas de la tabla existen, sin citas, San Andrés 4-6 días); medidas solo si las pide, jean 40 = XXL; «te entiendo por camisetas» solo si dijo «camisa(s)»; si la asesora ya escribió, no saludar ni mandar catálogo; enlace que no abre → fotos.
 - **Flujo «asignar asesoras» de Logichat (11/12)**: hace que el bot NO conteste el primer mensaje (desde las 17:47 del 11/12 solo 3 de 40 chats nuevos tuvieron respuesta). Hay que apagarlo en el panel (la API no deja cambiar flujos). El reparto uno y uno lo hace el sistema.
 - **Flujos de Logichat (11/12, en el panel)**: «asignar asesoras» quedó INACTIVO (bloqueaba la primera respuesta del bot; Logichat solo ofrece «específico» o «aleatorio», no turnos). En «GestionarPedido» se desconectó el paso «Asesor: Yasly»: el flujo solo pone la etapa y cada venta se queda con la asesora del chat (si no tiene, el sistema la asigna por turnos). Respaldo de los flujos en `estado/flujos-respaldo.json`.
+
+## 12/12 — Fotos/catálogo en chats SIN LEER
+- Caso …7540: pidió las fotos, el bot dijo «ya te mando por aquí todos los diseños» y no llegó nada en 37 min.
+  Causa: el chat estaba sin leer (punto verde) y el sistema nunca abre esos chats, así que la vitrina no veía el pedido
+  hasta que la asesora lo abría. Con el reparto, casi todo chat nuevo queda sin leer un rato.
+- Arreglo: `vitrina.evaluar_sin_leer` decide con las VISTAS PREVIAS de la lista (sin abrir): pidió fotos + producto + talla
+  → manda todas las fotos de su talla. No manda si pide algo que no vendemos (suéter, buso, jean sin número, dama…),
+  si ya se le mandaron en 3 h, o si la IA está apagada (asesora).
+- Seguro: el primer envío va solo y luego se revisa que el chat siga sin leer; si el envío le quitara el punto verde,
+  la función se apaga sola (`vitsl:off`) y queda en el registro.
+- Revisión del 12/12 (269 chats leídos): 181 pidieron catálogo y 178 lo recibieron con enlace; los otros 3 fueron
+  …7540 (este caso), …5471 (camisas manga larga → tienda, correcto) y …1777 (ya tenía el enlace; el bot preguntó cuál).
