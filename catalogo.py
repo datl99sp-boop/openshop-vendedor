@@ -16,7 +16,7 @@ CAMISETAS = "https://drive.google.com/drive/folders/1176RBml-iZ8YWebqljY6ZEgiHbs
 PANTALONETAS = "https://drive.google.com/drive/folders/1NRKi64OJZX-moYbtIEI-VIxilm6RSSy2"
 # Texto oficial del dueño (12/12) para pantalonetas.
 MENSAJE_PANTALONETAS = (
-    "¡Hola! Soy Diego, de OpenShop 👋🩳\n\n"
+    "¡Hola! Soy {asesora}, de OpenShop 👋🩳\n\n"
     "Te ayudo a elegir tu talla y armar tu pedido. Puedes combinar las pantalonetas que más te gusten:\n\n"
     "1 por $89.900\n2 por $129.900\n⭐ 3 por $159.900 — el pack más elegido\n4 por $199.900\n5 por $239.900\n6 por $279.900\n\n"
     "🚚 Envío gratis en Colombia\n💵 Pagas cuando recibes\n\n"
@@ -45,6 +45,16 @@ RE_NO_ES_PEDIDO = re.compile(rf"(en|del|vi|mir[oé]|revis[oé]|ya vi|ya mir)\s+(
 RE_FUERA = re.compile(r"mayor|mayorista|dama|mujer|niñ[oa]s?|infantil|su[eé]ter|bu[sz]o|chaqueta|jeans?\b(?!,?\s*\d)|"
                       r"pantal[oó]n\b|zapat|tenis|gorra|manga larga|polo|botones|formal", re.I)
 RE_ENLACE = re.compile(r"drive\.google|openshopcol\.com|wa\.me/", re.I)
+
+
+def nombre_asesora(contacto):
+    """Regla del dueño (14/12): el saludo lleva el nombre de la asesora del chat (Yasly o Ximena)."""
+    n = str((contacto or {}).get("advisorName") or "").strip().split(" ")[0]
+    return n if n in ("Yasly", "Ximena") else "Yasly"
+
+
+def pantalonetas(contacto):
+    return MENSAJE_PANTALONETAS.replace("{asesora}", nombre_asesora(contacto))
 
 
 def _texto(m):
@@ -85,7 +95,7 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
         return None   # la asesora estaba atendiendo este chat hace poco
     pant, cam = "pantalonet" in rafaga, bool(re.search(r"camis", rafaga))   # «camisas» = camisetas (Bloque 51)
     if pant and not cam:
-        return MENSAJE_PANTALONETAS
+        return pantalonetas(contacto)
     if cam and not pant:
         return MENSAJE_CAMISETAS
     return ("Aquí tienes los catálogos 👇\n\n👕 Camisetas:\n" + CAMISETAS + "\n\n🩳 Pantalonetas:\n" + PANTALONETAS +

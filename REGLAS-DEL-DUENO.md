@@ -228,3 +228,11 @@ Arreglos:
   tabla (un producto, 1–6, sin transferencia/mayor/mezcla), el sistema manda enseguida «Te corrijo 🙏 N … te quedan en
   $Y, con envío gratis y pagas al recibir». Repasado con 2.607 mensajes del bot de la semana: habría corregido 6, los 6
   errores reales, y ningún precio bueno. Solo en chats leídos (los sin leer no se abren).
+
+## 14/12 — Nombre en el saludo: el de la asesora, nunca «Diego»
+- El dueño: «se llama según la asesora: hola, Ximena, o hola, Yasly». El mensaje oficial de pantalonetas ya no dice
+  «Soy Diego»: `catalogo.pantalonetas(contacto)` pone Yasly o Ximena según la asesora del chat (Yasly si no hay).
+- Prompt: «Soy Diego» → «Soy Yasly» + Bloque 59 (firmar como la asesora del chat si ya escribió). Respaldo:
+  respaldos/prompt-antes-1797279519.txt.
+- 14/12 11:22–15:00: el robot se calló porque se acabó el crédito de OpenAI (~US$2/día). El dueño recargó y activó
+  la recarga automática (cuando baja de US$5, recarga hasta US$11).
