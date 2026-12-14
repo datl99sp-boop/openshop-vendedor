@@ -37,6 +37,7 @@ import datos_pendientes
 import catalogo
 import revisar_precio
 import precios_fijos
+import robot_vivo
 import seguimiento
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -470,6 +471,8 @@ def ronda_cotizar(args, estado):
                             log=lambda t: print(f"{datetime.now():%H:%M:%S} 🔔 {t}"))
             if args.vitrina:
                 vitrina_sin_leer(convs_ok, estado, args)
+            robot_vivo.revisar(convs_ok, estado, enviar=args.cotizar,
+                               log=lambda t: print(f"{datetime.now():%H:%M:%S} 🤖 {t}"))
         except Exception as e:  # noqa: BLE001
             print(f"{datetime.now():%H:%M:%S} ! alertas: {type(e).__name__}")
     pend_desp = despacho.BODEGA and any((c.get("stageName") or "") == despacho.ETAPA

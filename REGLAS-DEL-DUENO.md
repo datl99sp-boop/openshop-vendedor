@@ -236,3 +236,9 @@ Arreglos:
   respaldos/prompt-antes-1797279519.txt.
 - 14/12 11:22–15:00: el robot se calló porque se acabó el crédito de OpenAI (~US$2/día). El dueño recargó y activó
   la recarga automática (cuando baja de US$5, recarga hasta US$11).
+
+## 14/12 — Alerta de «robot caído»
+- Pedido del dueño tras la caída de 11:22–15:00. `robot_vivo.py` revisa cada 10 min: (1) una prueba corta a la IA de
+  Logichat; (2) en chats LEÍDOS de los últimos 40 min, clientes sin respuesta del robot en 90 s (≥3 y ninguno
+  contestado = caída). Manda la plantilla aviso_asesora («ROBOT CAÍDO») a ALERTA_DUENO (si falta, a ALERTA_ASESORA),
+  máximo 1 por hora, y «ROBOT ACTIVO» cuando vuelve. Repasado con el 14/12: avisaba a las 12:40 y al volver a las 15:10.
