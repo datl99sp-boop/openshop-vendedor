@@ -20,12 +20,34 @@ DESTINO = re.sub(r"\D", "", os.environ.get("ALERTA_ASESORA", ""))
 # 11/12: dos asesoras. Cada alerta va a la asesora dueña del chat (si no tiene número, a ALERTA_ASESORA).
 DESTINOS = {"yasly": DESTINO, "ximena": re.sub(r"\D", "", os.environ.get("ALERTA_ASESORA_XIMENA", ""))}
 NUMEROS_ASESORAS = {n for n in DESTINOS.values() if n}
+# 16/12 (dueño): «es solamente este número: ventas y preguntas difíciles». Si ALERTA_UNICO está, TODO va ahí.
+UNICO = re.sub(r"\D", "", os.environ.get("ALERTA_UNICO", ""))
+if UNICO:
+    DESTINO = UNICO
+    DESTINOS = {k: UNICO for k in DESTINOS}
+    NUMEROS_ASESORAS = NUMEROS_ASESORAS | {UNICO}
 ASESORAS = [a.strip() for a in os.environ.get("VENDEDOR_ASESORAS", "Ximena,Yasly").split(",") if a.strip()]
 INICIO_REPARTO_MS = 1797035397210   # turnos estrictos desde el pedido del dueño (11/12)
 
 
 def destino(c):
-    return DESTINOS.get((c.get("advisorName") or "").strip().lower()) or DESTINO
+    return UNICO or DESTINOS.get((c.get("advisorName") or "").strip().lower()) or DESTINO
+
+
+def avisar_datos(c, estado, enviar, log=print, valor=None, ahora=None):
+    """16/12 (dueño): apenas el cliente manda sus datos de envío, avisar de una vez (sin esperar otra ronda)."""
+    ahora = ahora or time.time()
+    tel = c.get("from") or c.get("phone") or ""
+    if not tel or ahora - estado.get("alerta:datos:" + tel, 0) < REPETIR_S:
+        return False
+    motivo = "VENTA: mandó sus datos de envío" + (f" (${valor:,})".replace(",", ".") if valor else "")
+    para = destino(c)
+    ok = bool(enviar and para and por_plantilla(c, "pedido", motivo, para))
+    log(f"alerta venta (datos) → {'enviada' if ok else ('no salió' if enviar else 'prueba')}")
+    if ok or not enviar:
+        for k in ("alerta:datos:", "alerta:pedido:", "alerta:etapa:"):
+            estado[k + tel] = ahora   # que la ronda normal no la repita
+    return ok
 RE_PEDIDO_BOT = re.compile(r"pedido qued[oó] registrad", re.I)
 RE_ASESOR_BOT = re.compile(r"(le aviso|ya le paso|te comunico|te paso) (al|con (el|un|una)) asesor", re.I)
 RE_DUDA = re.compile(r"\b(reclam\w*|no me ha llegado|no ha llegado|no me lleg\w*|devoluci\w*|devolver|cambiar|"
@@ -217,6 +239,7 @@ def ventas_sin_leer(convs, estado, enviar, log=print, ahora=None):
         if st == 200:
             movidos += 1
             log("venta en chat sin leer → GestionarPedido" + (f" ({asesor['name']})" if asesor else ""))
+            avisar_datos(c, estado, enviar, log)
         else:
             estado.pop("ventasl:" + tel, None)
     # limpiar vistas previas viejas

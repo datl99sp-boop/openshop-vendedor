@@ -559,6 +559,8 @@ def ronda_cotizar(args, estado):
                     estado["chk:" + tel] = conv.get("lastTs") or 0
                     print(f"{datetime.now():%H:%M:%S} 💰 venta: datos completos → {ventas_datos.ETAPA_VENTA}"
                           f" (${valor:,})" + ("" if args.cotizar else " (prueba)"))
+                    alertas.avisar_datos(dict(conv, **{"from": tel}), estado, enviar=args.cotizar, valor=valor,
+                                         log=lambda t: print(f"{datetime.now():%H:%M:%S} 🔔 {t}"))
                     continue
             if tel != despacho.BODEGA:
                 # Regla del dueño (12/12): pidió el catálogo y en 2 min nadie le mandó el enlace → se lo manda el sistema.

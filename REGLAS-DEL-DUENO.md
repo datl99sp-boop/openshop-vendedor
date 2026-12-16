@@ -242,3 +242,10 @@ Arreglos:
   Logichat; (2) en chats LEÍDOS de los últimos 40 min, clientes sin respuesta del robot en 90 s (≥3 y ninguno
   contestado = caída). Manda la plantilla aviso_asesora («ROBOT CAÍDO») a ALERTA_DUENO (si falta, a ALERTA_ASESORA),
   máximo 1 por hora, y «ROBOT ACTIVO» cuando vuelve. Repasado con el 14/12: avisaba a las 12:40 y al volver a las 15:10.
+
+## 16/12 — Todos los avisos a UN solo número + aviso inmediato al llegar los datos
+- Dueño: «es solamente este número: ventas y preguntas difíciles; cuando el robot detecte que alguien manda los datos,
+  de una vez que le mande». Secreto ALERTA_UNICO (número fuera del repo): si existe, todas las alertas (pedido, duda,
+  venta, robot caído) van solo ahí, sin importar la asesora del chat.
+- `alertas.avisar_datos`: apenas se detectan los datos de envío (chat leído o sin leer) sale la alerta «PEDIDO NUEVO ·
+  VENTA: mandó sus datos de envío ($valor)», sin esperar otra ronda; la ronda normal no la repite.

@@ -25,7 +25,7 @@ SEGUIMIENTO = re.compile(r"^(¿Te cargó bien el catálogo|Hola de nuevo 👋|¿
 
 
 def _destino():
-    for var in ("ALERTA_DUENO", "ALERTA_ASESORA"):
+    for var in ("ALERTA_UNICO", "ALERTA_DUENO", "ALERTA_ASESORA"):
         n = re.sub(r"\D", "", os.environ.get(var, ""))
         if n:
             return n
