@@ -27,6 +27,8 @@ N = {"una": 1}
 
 def esperado(texto, anterior=False):
     """(cantidad, producto, dicho, correcto) si es un pedido de UN producto (1-6 prendas) con precio que no cuadra."""
+    if RE_ZONA_LEJANA.search(texto):
+        return None   # total con aporte al flete de zona lejana
     lineas = RE_LINEA.findall(texto)
     prods = {p.lower()[:3] for _, p, _, _ in lineas}
     if len(lineas) != 1 or len(prods) != 1 or re.search(r"\d", lineas[0][2]):
@@ -85,14 +87,17 @@ def revisar(tel, contacto, msgs, estado, aplicar=True):
 
 
 # ── Corrección en vivo (pedido del dueño 12/12: «no equivocarse en precios») ────────────────────────────
-RE_NO_CORREGIR = re.compile(r"transfer|mayor|c/u|cada una|docena|descuento|5 ?%", re.I)
+RE_NO_CORREGIR = re.compile(r"transfer|mayor|c/u|cada una|docena|descuento|5 ?%|nequi|anticipad", re.I)
+# 17/12 (dueño): zonas lejanas suman aporte al flete; esos totales no se corrigen (los revisa la asesora)
+RE_ZONA_LEJANA = re.compile(r"flete|aporte|san andr[eé]s|providencia|mit[uú]|vaup[eé]s|leticia|amazonas|"
+                            r"in[ií]rida|guain[ií]a|bah[ií]a solano", re.I)
 RE_CANT = re.compile(r"(\d+)\s+(camisetas?|pantalonetas?)([^\n$]{0,50}?)\$\s?([\d.]{5,9})", re.I)
 
 
 def correccion(texto, anterior=False):
     """Si un mensaje del bot dice «N camisetas/pantalonetas … $X» con un X que no es el de la tabla, el texto
     corregido; si no, None. Solo casos claros: un producto, 1-6 prendas, sin transferencia/mayor/mezcla."""
-    if RE_NO_CORREGIR.search(texto):
+    if RE_NO_CORREGIR.search(texto) or RE_ZONA_LEJANA.search(texto):
         return None
     if re.search(r"camiset", texto, re.I) and re.search(r"pantalonet", texto, re.I):
         return None

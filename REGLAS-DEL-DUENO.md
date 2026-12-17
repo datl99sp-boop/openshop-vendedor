@@ -268,3 +268,12 @@ Arreglos:
   pago anticipado por transferencia con 5 % (3 pantalonetas $170.905). Bloque 61 reescrito sin precios viejos.
   El corrector (`revisar_precio`) acepta el precio anterior solo en chats que ya lo tenían cotizado antes del cambio
   (precios_fijos.CAMBIO_PANTALONETAS_MS).
+
+## 17/12 — Reglas de envío (documento del dueño)
+- Envío gratis a toda Colombia y domicilio gratis en Bucaramanga, excepto zonas lejanas con aporte al flete:
+  San Andrés y Providencia $70.000 · Vaupés $60.000 · Amazonas $50.000 · Guainía $50.000 · Bahía Solano $45.000
+  (se dice al saber la zona, antes de pedir datos; se suma al total; no se negocia).
+- Entrega: principales 2-3 días hábiles; intermedias/municipios/alejadas 3-6. Express 24 h solo si lo piden, sin costo,
+  solo con pago anticipado. Anticipado (transferencia, Nequi, web) 5 %; Addi/Sistecrédito sin el 5 %.
+- Prompt: Bloque 62 + regla vieja de San Andrés gratis (B46) anulada. Respaldo respaldos/prompt-antes-1797481176.txt.
+- El corrector de precios no toca mensajes con aporte de flete/zona lejana ni pago anticipado/Nequi.
