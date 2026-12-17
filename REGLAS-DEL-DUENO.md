@@ -263,3 +263,8 @@ Arreglos:
   NO cambian. Código: precios_fijos, promos, vendedor_gratis, cotizador (combo 3) y el mensaje oficial de catalogo.py.
 - Prompt: 129 precios de pantalonetas reemplazados (tabla, c/u, transferencia, promos mixtas recalculadas con promos.py)
   + Bloque 61 con la tabla nueva. Respaldo: respaldos/prompt-antes-1797471031.txt.
+- Aclaración del dueño (16/12): los precios nuevos rigen desde ese momento y los viejos se borran del robot. A quien ya
+  venía cotizando o compró con el precio anterior se le respeta y se le cierra la venta con ese precio. Más descuento =
+  pago anticipado por transferencia con 5 % (3 pantalonetas $170.905). Bloque 61 reescrito sin precios viejos.
+  El corrector (`revisar_precio`) acepta el precio anterior solo en chats que ya lo tenían cotizado antes del cambio
+  (precios_fijos.CAMBIO_PANTALONETAS_MS).

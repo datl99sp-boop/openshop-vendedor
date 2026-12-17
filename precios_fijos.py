@@ -5,6 +5,11 @@ verifica que ninguna otra tabla se haya desviado (si no cuadra, la vuelta se det
 CAMISETAS = {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900}
 PANTALONETAS = {1: 99900, 2: 139900, 3: 179900, 4: 219900, 5: 259900, 6: 299900}
 
+# 16/12 (dueño): los clientes que ya venían cotizando o compraron con el precio anterior de pantalonetas
+# lo conservan para cerrar la venta. Solo se usa para NO corregirles el precio; a los nuevos, la tabla de arriba.
+PANTALONETAS_ANTERIOR = {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900}
+CAMBIO_PANTALONETAS_MS = 1797474506000   # 16/12/2026 ~19:28 (hora Colombia)
+
 
 def verificar(*tablas):
     """tablas: pares (nombre, dict, 'cam'|'pan'). Lanza error si alguna difiere de las blindadas."""
