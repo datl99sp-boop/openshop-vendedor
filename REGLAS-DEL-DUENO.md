@@ -2,7 +2,8 @@
 «Esos son los precios correctos… ya no los confunda, téngalos blindados; hasta que yo no le diga corrige,
 literalmente no los corrija.»
 - CAMISETAS: 1 $99.900 · 2 $149.900 · 3 $189.900 · 4 $229.900 · 5 $269.900 · 6 $309.900
-- PANTALONETAS: 1 $89.900 · 2 $129.900 · 3 $159.900 · 4 $199.900 · 5 $239.900 · 6 $279.900
+- PANTALONETAS (actualizadas por orden del dueño el 16/12, vigentes desde 13/12): 1 $99.900 · 2 $139.900 ·
+  3 $179.900 ⭐ · 4 $219.900 · 5 $259.900 · 6 $299.900  (antes: 89.900/129.900/159.900/199.900/239.900/279.900)
 - Fuente única en el código: `precios_fijos.py`. Al arrancar, el sistema compara todas las tablas (vendedor, promos,
   cotizador) con esta; si alguna no cuadra, la vuelta se detiene sin escribirle a nadie.
 - Los mensajes oficiales del dueño (camisetas «🔥 ¡ARMA TU COMBO…» y pantalonetas «¡Hola! Soy Diego…») llevan estos
@@ -256,3 +257,9 @@ Arreglos:
   terminaban en «aquí quedo pendiente»); no re-saludar; no volver a pedir la talla; no pedir hashtags; total antes de
   pedir datos; 3XL/4XL → XXL; foto de diseño → «¡Buena elección!» + talla/cantidad.
 - Robot sin caídas hoy (🤖 ok en todas las revisiones). Las esperas largas fueron en chats con la IA apagada (asesoras).
+
+## 16/12 — Nuevos precios de pantalonetas (orden del dueño, imagen «Actualización oficial de precios»)
+- 1 $99.900 · 2 $139.900 · 3 $179.900 (promoción principal) · 4 $219.900 · 5 $259.900 · 6 $299.900. Camisetas y por mayor
+  NO cambian. Código: precios_fijos, promos, vendedor_gratis, cotizador (combo 3) y el mensaje oficial de catalogo.py.
+- Prompt: 129 precios de pantalonetas reemplazados (tabla, c/u, transferencia, promos mixtas recalculadas con promos.py)
+  + Bloque 61 con la tabla nueva. Respaldo: respaldos/prompt-antes-1797471031.txt.

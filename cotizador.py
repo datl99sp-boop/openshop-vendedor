@@ -18,7 +18,7 @@ ASESOR_ACTIVO_S = 30 * 60    # si un asesor escribió hace menos de esto, no int
 RE_PRECIO = re.compile(r"\$\s?\d{2,3}[.,]\d{3}")
 
 NOMBRES = {"camisetas": ("camiseta", "camisetas"), "pantalonetas": ("pantaloneta", "pantalonetas")}
-COMBO3 = {"camisetas": 189900, "pantalonetas": 159900}
+COMBO3 = {"camisetas": 189900, "pantalonetas": 179900}
 
 
 def pesos(v):

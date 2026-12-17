@@ -62,7 +62,7 @@ CATALOGOS = {
 }
 PRECIOS = {
     "camisetas": {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900},
-    "pantalonetas": {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900},
+    "pantalonetas": {1: 99900, 2: 139900, 3: 179900, 4: 219900, 5: 259900, 6: 299900},
 }
 precios_fijos.verificar(("vendedor PRECIOS camisetas", PRECIOS["camisetas"], "cam"),
                        ("vendedor PRECIOS pantalonetas", PRECIOS["pantalonetas"], "pan"),

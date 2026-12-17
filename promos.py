@@ -2,13 +2,13 @@
 
 Regla mixta (definida por el dueño): la colección con más prendas paga su combo, y cada prenda de la otra
 colección se cobra al PRECIO UNITARIO del paquete que completa en su propia tabla.
-Ej.: 3 pantalonetas ($159.900) + 1 camiseta → la camiseta va al precio unitario del paquete de 4 camisetas
-($229.900 / 4 = $57.475) → $217.375. 4 camisetas + 1 pantaloneta → pantaloneta al unitario del paquete de 5
-($239.900 / 5 = $47.980). Máximo 6 prendas en total al detal.
+Ej.: 3 pantalonetas ($179.900) + 1 camiseta → la camiseta va al precio unitario del paquete de 4 camisetas
+($229.900 / 4 = $57.475) → $237.375. 4 camisetas + 1 pantaloneta → pantaloneta al unitario del paquete de 5
+($259.900 / 5 = $51.980). Máximo 6 prendas en total al detal.
 """
 PRECIOS = {
     "camisetas": {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900},
-    "pantalonetas": {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900},
+    "pantalonetas": {1: 99900, 2: 139900, 3: 179900, 4: 219900, 5: 259900, 6: 299900},
 }
 NOMBRES_COMBO = {1: "Individual", 2: "Dúo", 3: "Trío ⭐ Mejor opción", 4: "Pack Ahorro",
                  5: "Pack Súper Ahorro", 6: "Pack Máximo Ahorro"}

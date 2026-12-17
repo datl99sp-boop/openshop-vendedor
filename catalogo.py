@@ -18,7 +18,7 @@ PANTALONETAS = "https://drive.google.com/drive/folders/1NRKi64OJZX-moYbtIEI-VIxi
 MENSAJE_PANTALONETAS = (
     "¡Hola! Soy {asesora}, de OpenShop 👋🩳\n\n"
     "Te ayudo a elegir tu talla y armar tu pedido. Puedes combinar las pantalonetas que más te gusten:\n\n"
-    "1 por $89.900\n2 por $129.900\n⭐ 3 por $159.900 — el pack más elegido\n4 por $199.900\n5 por $239.900\n6 por $279.900\n\n"
+    "1 por $99.900\n2 por $139.900\n⭐ 3 por $179.900 — el pack más elegido\n4 por $219.900\n5 por $259.900\n6 por $299.900\n\n"
     "🚚 Envío gratis en Colombia\n💵 Pagas cuando recibes\n\n"
     "📲 Mira el catálogo aquí:\n" + PANTALONETAS + "\n\n"
     "Envíame tu talla y las fotos de tus favoritas para confirmarte disponibilidad. Si no puedes abrir el catálogo, "
@@ -99,5 +99,5 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
     if cam and not pant:
         return MENSAJE_CAMISETAS
     return ("Aquí tienes los catálogos 👇\n\n👕 Camisetas:\n" + CAMISETAS + "\n\n🩳 Pantalonetas:\n" + PANTALONETAS +
-            "\n\n🔥 Camisetas 3 por $189.900 · Pantalonetas 3 por $159.900, con envío gratis y pagas al recibir."
+            "\n\n🔥 Camisetas 3 por $189.900 · Pantalonetas 3 por $179.900, con envío gratis y pagas al recibir."
             "\n\n¿Qué talla usas? 😉")

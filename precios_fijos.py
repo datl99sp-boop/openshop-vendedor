@@ -1,9 +1,9 @@
-"""PRECIOS BLINDADOS por el dueño (12/12/2026): «hasta que yo no le diga corrige, literalmente no los corrija».
+"""PRECIOS BLINDADOS por el dueño (12/12/2026; pantalonetas actualizadas por orden del dueño el 16/12, vigentes desde 13/12): «hasta que yo no le diga corrige, literalmente no los corrija».
 No cambiar estos números sin una orden expresa del dueño. Todo el sistema los toma de aquí y, al arrancar,
 verifica que ninguna otra tabla se haya desviado (si no cuadra, la vuelta se detiene sin escribirle a nadie)."""
 
 CAMISETAS = {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900}
-PANTALONETAS = {1: 89900, 2: 129900, 3: 159900, 4: 199900, 5: 239900, 6: 279900}
+PANTALONETAS = {1: 99900, 2: 139900, 3: 179900, 4: 219900, 5: 259900, 6: 299900}
 
 
 def verificar(*tablas):
