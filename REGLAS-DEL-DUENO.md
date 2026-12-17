@@ -249,3 +249,10 @@ Arreglos:
   venta, robot caído) van solo ahí, sin importar la asesora del chat.
 - `alertas.avisar_datos`: apenas se detectan los datos de envío (chat leído o sin leer) sale la alerta «PEDIDO NUEVO ·
   VENTA: mandó sus datos de envío ($valor)», sin esperar otra ronda; la ronda normal no la repite.
+
+## 16/12 — Autorrevisión (542 chats) y Bloque 60
+- Embudo del día: 535 catálogo → 99 talla → 49 fotos → 26 cotización → 23 datos → 20 pedidos registrados.
+- Bloque 60 (respaldo respaldos/prompt-antes-1797468056.txt): cerrar SIEMPRE con pregunta o siguiente paso (156 chats
+  terminaban en «aquí quedo pendiente»); no re-saludar; no volver a pedir la talla; no pedir hashtags; total antes de
+  pedir datos; 3XL/4XL → XXL; foto de diseño → «¡Buena elección!» + talla/cantidad.
+- Robot sin caídas hoy (🤖 ok en todas las revisiones). Las esperas largas fueron en chats con la IA apagada (asesoras).
