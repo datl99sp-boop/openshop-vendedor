@@ -25,11 +25,11 @@ MENSAJE_PANTALONETAS = (
     "dime tu talla y te envío las opciones por aquí.\n\n"
     "También podemos mostrarte la tela y los acabados por videollamada desde nuestra tienda o bodega 😊")
 GENERAL = "https://drive.google.com/drive/folders/1ZLjxdOJeHWhV7LaFEFw0MbyH1s5yOUhI"
-# Texto oficial del dueño (12/12) para camisetas.
+# Texto oficial del dueño (12/12) para camisetas; precios del 21/12.
 MENSAJE_CAMISETAS = (
     "🔥 ¡ARMA TU COMBO DE CAMISETAS PREMIUM!\n\n"
     "🇵🇪 Algodón peruano de 220/225 gramos.\nCombina las referencias que más te gusten.\n\n"
-    "👕 1 por $99.900\n👕 2 por $149.900\n🔥 3 por $189.900\n👕 4 por $229.900\n👕 5 por $269.900\n👕 6 por $309.900\n\n"
+    "👕 1 por $109.900\n👕 2 por $159.900\n🔥 3 por $199.900\n👕 4 por $249.900\n👕 5 por $289.900\n👕 6 por $339.900\n\n"
     "🚚 Envío GRATIS a toda Colombia.\n💵 Pago contraentrega.\n💳 5% de descuento pagando por transferencia.\n\n"
     "📲 Mira nuestro catálogo general:\n" + GENERAL + "\n\nEnvíanos tu talla y las fotos de tus favoritas.")
 ESPERA_S = 120          # tiempo que se le da al bot para responder
@@ -99,5 +99,5 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
     if cam and not pant:
         return MENSAJE_CAMISETAS
     return ("Aquí tienes los catálogos 👇\n\n👕 Camisetas:\n" + CAMISETAS + "\n\n🩳 Pantalonetas:\n" + PANTALONETAS +
-            "\n\n🔥 Camisetas 3 por $189.900 · Pantalonetas 3 por $179.900, con envío gratis y pagas al recibir."
+            "\n\n🔥 Camisetas 3 por $199.900 · Pantalonetas 3 por $179.900, con envío gratis y pagas al recibir."
             "\n\n¿Qué talla usas? 😉")

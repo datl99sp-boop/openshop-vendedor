@@ -8,18 +8,37 @@ import logichat
 
 from precios_fijos import CAMISETAS as CAM, PANTALONETAS as PAN   # precios blindados del dueño
 from precios_fijos import PANTALONETAS_ANTERIOR as PAN_ANT, CAMBIO_PANTALONETAS_MS as CAMBIO
+from precios_fijos import CAMISETAS_ANTERIOR as CAM_ANT, CAMBIO_CAMISETAS_MS as CAMBIO_CAM
 
 
 def precio_anterior(msgs):
-    """¿En este chat ya se cotizó pantalonetas con el precio anterior antes del cambio? (se le respeta)"""
-    viejos = {f"{v:,}".replace(",", ".") for v in PAN_ANT.values()}
+    """Productos que en este chat ya se cotizaron con el precio anterior antes de su cambio (se les respeta):
+    conjunto con "pan" y/o "cam"."""
+    def fmt(v):
+        return "$" + f"{v:,}".replace(",", ".")
+    reglas = (("pan", r"pantalonet", PAN_ANT, CAMBIO, set()),
+              ("cam", r"camiset", CAM_ANT, CAMBIO_CAM, {PAN[1]}))   # $99.900 también es 1 pantaloneta hoy
+    sal = set()
     for m in msgs:
-        if (m.get("ts") or 0) >= CAMBIO or not m.get("fromMe"):
+        if not m.get("fromMe"):
             continue
-        t = m.get("text") or ""
-        if re.search(r"pantalonet", t, re.I) and any("$" + v in t.replace("$ ", "$") for v in viejos):
-            return True
-    return False
+        t = (m.get("text") or "").replace("$ ", "$")
+        for clave, patron, ant, corte, ambiguos in reglas:
+            if clave in sal or (m.get("ts") or 0) >= corte or not re.search(patron, t, re.I):
+                continue
+            otra = re.search(r"pantalonet" if clave == "cam" else r"camiset", t, re.I)
+            if any(fmt(v) in t for v in ant.values() if not (otra and v in ambiguos)):
+                sal.add(clave)
+    return sal
+
+
+def _tiene(anterior, clave):
+    """anterior: conjunto de productos con precio anterior (o True/False por compatibilidad = pantalonetas)."""
+    if isinstance(anterior, (set, frozenset, list, tuple)):
+        return clave in anterior
+    return bool(anterior) and clave == "pan"
+
+
 RE_REGISTRO = re.compile(r"qued[oó] registrad|resumen de tu pedido", re.I)
 RE_LINEA = re.compile(r"(\d+)\s+(camisetas?|pantalonetas?)([^\n$]{0,60}?)\$\s?([\d.]{5,9})", re.I)
 N = {"una": 1}
@@ -38,7 +57,8 @@ def esperado(texto, anterior=False):
     if n not in tabla:
         return None
     bien = tabla[n]
-    validos = {bien} | ({PAN_ANT[n]} if anterior and tabla is PAN else set())
+    clave = "cam" if tabla is CAM else "pan"
+    validos = {bien} | ({(CAM_ANT if tabla is CAM else PAN_ANT)[n]} if _tiene(anterior, clave) else set())
     if re.search(r"transfer", texto, re.I) and not re.search(r"al recibir|contra ?entrega", texto, re.I):
         validos.add(round(bien * 0.95))
         validos.add(round(bien * 0.95) // 5 * 5)
@@ -109,7 +129,8 @@ def correccion(texto, anterior=False):
     tabla = CAM if prod.lower().startswith("cam") else PAN
     if n not in tabla or abs(tabla[n] - val) <= 5:
         return None
-    if anterior and tabla is PAN and abs(PAN_ANT[n] - val) <= 5:
+    ant = CAM_ANT if tabla is CAM else PAN_ANT
+    if _tiene(anterior, "cam" if tabla is CAM else "pan") and abs(ant[n] - val) <= 5:
         return None   # cliente que ya venía con el precio anterior: se le respeta
     nombre = ("camiseta" if n == 1 else "camisetas") if tabla is CAM else ("pantaloneta" if n == 1 else "pantalonetas")
     precio = f"{tabla[n]:,}".replace(",", ".")

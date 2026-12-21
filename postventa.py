@@ -2,7 +2,7 @@
 
 Cuando el pedido quedó registrado («Tu pedido quedó registrado: 🛍️ 3 pantalonetas…»), una sola vez se le
 ofrece al cliente UNA prenda de la otra colección al precio por unidad del paquete que completa (tabla de
-promos: 3 pantalonetas → camiseta a $57.475; 1 camiseta → pantaloneta a $64.950), ofreciéndole el catálogo
+promos: 3 pantalonetas → camiseta a $62.475; 1 camiseta → pantaloneta a $69.950), ofreciéndole el catálogo
 y preguntando su talla (nunca «¿te la agrego?» sin que haya visto diseños).
 
 Solo se manda si: pasaron 3 min desde el resumen (y menos de 6 h), el cliente no está preguntando otra cosa,

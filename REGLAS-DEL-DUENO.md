@@ -1,7 +1,7 @@
 # 🔒 PRECIOS BLINDADOS (dueño, 12/12/2026) — NO CAMBIAR sin orden expresa del dueño
 «Esos son los precios correctos… ya no los confunda, téngalos blindados; hasta que yo no le diga corrige,
 literalmente no los corrija.»
-- CAMISETAS: 1 $99.900 · 2 $149.900 · 3 $189.900 · 4 $229.900 · 5 $269.900 · 6 $309.900
+- CAMISETAS: 1 $109.900 · 2 $159.900 · 3 $199.900 · 4 $249.900 · 5 $289.900 · 6 $339.900 (desde 21/12)
 - PANTALONETAS (actualizadas por orden del dueño el 16/12, vigentes desde 13/12): 1 $99.900 · 2 $139.900 ·
   3 $179.900 ⭐ · 4 $219.900 · 5 $259.900 · 6 $299.900  (antes: 89.900/129.900/159.900/199.900/239.900/279.900)
 - Fuente única en el código: `precios_fijos.py`. Al arrancar, el sistema compara todas las tablas (vendedor, promos,
@@ -16,7 +16,7 @@ Cada corrección que da el dueño se guarda aquí **y** se aplica en el prompt d
 se pierde en el prompt, se reconstruye desde aquí. Nunca se borra una regla: se agrega o se ajusta.
 
 ## Productos y precios
-- Camisetas algodón peruano 220 g (M, L, XL, XXL; quien usa S → M): 1 $99.900 · 2 $149.900 · 3 $189.900 · 4 $229.900 · 5 $269.900 · 6 $309.900.
+- Camisetas algodón peruano 220 g (M, L, XL, XXL; quien usa S → M): 1 $109.900 · 2 $159.900 · 3 $199.900 · 4 $249.900 · 5 $289.900 · 6 $339.900 (desde 21/12).
 - Pantalonetas playeras (S, M, L, XL, XXL; jean 30=S 32=M 34=L 36=XL 38=XXL): 1 $89.900 · 2 $129.900 · 3 $159.900 · 4 $199.900 · 5 $239.900 · 6 $279.900.
 - Nombres de combos: 1 Individual · 2 Dúo · 3 Trío ⭐ Mejor opción · 4 Pack Ahorro · 5 Pack Súper Ahorro · 6 Pack Máximo Ahorro.
 - Promo mixta (hasta 6 prendas): la colección con más prendas paga su combo; cada prenda de la otra se cobra al PRECIO POR UNIDAD del paquete que completa en su propia tabla. Ej.: 3 pantalonetas + 1 camiseta = $159.900 + $57.475 (unidad del paquete de 4 camisetas) = $217.375; 4 camisetas + 1 pantaloneta = $229.900 + $47.980 (unidad del paquete de 5 pantalonetas) = $277.880.
@@ -285,3 +285,12 @@ Arreglos:
   Nota «REVISAR PRECIO» + etiqueta Por revisar para la asesora.
 - Bloque 63: totales por mayor de un solo producto, nunca «ya te paso el total» sin total, sin markdown **,
   un solo mensaje por respuesta, cierre con paso fácil al despedirse, 3XL/4XL → XXL.
+
+## 21/12 — Precios nuevos de camisetas (orden del dueño)
+- Camisetas algodón peruano 220 g: 1 $109.900 · 2 $159.900 · ⭐ 3 $199.900 · 4 $249.900 · 5 $289.900 · 6 $339.900.
+- Quien ya venía cotizando con el precio anterior lo conserva y se le cierra la venta con él; todo cliente nuevo, precio nuevo.
+- Transferencia anticipada −5 %: 1 $104.405 · 2 $151.905 · 3 $189.905 · 4 $236.905 · 5 $275.405 · 6 $322.905.
+- Por mayor y pantalonetas no cambian.
+- Hecho: precios_fijos.py (CAMISETAS, CAMISETAS_ANTERIOR, CAMBIO_CAMISETAS_MS), promos, vendedor_gratis, cotizador, catálogo,
+  corrector de precios (respeta precio anterior por producto), prompt (reemplazos con respaldo + Bloque 65; mezclas recalculadas).
+
