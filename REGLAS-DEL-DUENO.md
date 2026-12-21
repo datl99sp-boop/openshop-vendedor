@@ -277,3 +277,5 @@ Arreglos:
   solo con pago anticipado. Anticipado (transferencia, Nequi, web) 5 %; Addi/Sistecrédito sin el 5 %.
 - Prompt: Bloque 62 + regla vieja de San Andrés gratis (B46) anulada. Respaldo respaldos/prompt-antes-1797481176.txt.
 - El corrector de precios no toca mensajes con aporte de flete/zona lejana ni pago anticipado/Nequi.
+- Aprendizajes 20/12 (Bloque 64): 7+ de un solo producto = por mayor (8 pantalonetas = $304.000, no $332.000); nunca «ya te paso el total» sin el número; si no se sabe cuántas eligió, preguntar; objeción de precio una sola vez y sin $59.967 («una en 50» = precio, no talla); pedido registrado + más fotos = ¿sumo o cambio?; no registrar antes de que elija cómo pagar; no prometer revisar el estado del pedido (pasar a la asesora); en pantalonetas, 3XL → XXL de pantalonetas y decirlo una vez. Detectores nuevos: total prometido sin número, por mayor mal cobrado. Respaldo respaldos/prompt-antes-1797821350.txt.
+  Ojo (no es del prompt): la plantilla de remarketing «Te escribimos de Open shop… 3 pantalonetas por $159.900» aún trae el precio viejo (se envió el 20/12 a un chat interno de prueba).

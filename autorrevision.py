@@ -43,6 +43,11 @@ ERRORES = {
     "repregunta_talla": "Preguntó la talla cuando el cliente ya la había dicho",
     "mensaje_largo": "Mensaje de más de 450 caracteres",
     "niega_talla_real": "Dijo «no manejamos» una talla que sí tenemos (S, M, L, XL, XXL/2XL)",
+    "solo_xl_falso": "Dijo «solo manejamos XL» / «no hay 2XL» (sí hay XXL; «dos XL» = XXL)",
+    "cedula_es_telefono": "Copió el teléfono del cliente como cédula (cédula inventada)",
+    "precio_fuera_de_tabla": "Dio un total que no está en la tabla (ej. $139.800 o precio con decimales)",
+    "total_prometido_sin_numero": "Dijo «ya te paso el total» y en ese mensaje no dio ningún precio",
+    "mayor_mal_cobrado": "7 o más prendas de un solo producto con total distinto al precio por mayor",
 }
 
 
@@ -84,6 +89,28 @@ def analizar_chat(msgs, desde):
                 errores.append(("mensaje_largo", t))
             if re.search(r"en (talla )?(s|m|l|xl|xxl|2xl|2 xl) no manejamos|no (manejamos|hay|tenemos) (la )?talla (s|m|l|xl|xxl|2xl)\b", tl):
                 errores.append(("niega_talla_real", t))
+            if re.search(r"solo manejamos (la )?talla xl\b|no (hay|manejamos|tenemos) (la )?(talla )?(2xl|2 xl|xxl)", tl):
+                errores.append(("solo_xl_falso", t))
+            _ced = re.search(r"c[eé]dula:\s*(\d{7,})", tl)
+            _tel = re.search(r"tel[eé]fono:\s*(\d{7,})", tl)
+            if _ced and _tel and _ced.group(1) == _tel.group(1):
+                errores.append(("cedula_es_telefono", t))
+            # «2 pantalonetas … $139.800» o «te quedaría en $59.967»: total detal de 5 cifras fuera de tabla
+            # (sumar 2 × $69.900 da $139.800; dividir el combo de 3 da $59.967)
+            if re.search(r"\$\s?\d{3}\.\d00\b", t) and re.search(r"\$\s?\d{3}\.\d00\b", t).group(0).endswith("9.800") or \
+                    re.search(r"\$\s?\d{2}\.\d{2}7\b", t):
+                errores.append(("precio_fuera_de_tabla", t))
+            # «¡Buena elección! Ya te paso el total 👇 ¿Qué talla usas?» (Bloque 64)
+            if re.search(r"ya te (paso|doy|confirmo|digo) el total", tl) and not RE_PRECIO.search(t):
+                errores.append(("total_prometido_sin_numero", t))
+            # «8 pantalonetas … $332.000»: por mayor es N × $38.000 / N × $45.000 (Bloque 64)
+            _may = re.search(r"\b(\d{1,2}) (pantalonetas|camisetas)\b[^$\n]{0,60}\$\s?(\d{3})\.(\d{3})", tl)
+            if _may and int(_may.group(1)) >= 7 and not ("camiseta" in tl and "pantaloneta" in tl):
+                _n = int(_may.group(1))
+                _ok = _n * (38_000 if _may.group(2) == "pantalonetas" else 45_000)
+                _val = int(_may.group(3) + _may.group(4))
+                if _val not in (_ok, round(_ok * 0.95)):
+                    errores.append(("mayor_mal_cobrado", t))
             if "bienvenido a openshop" in tl:
                 errores.append(("marca_mal_escrita", t))
             if re.search(r"#[A-Za-zÁÉÍÓÚáéíóúñ]{4,}", t) and not RE_DATOS.search(t):   # «#3D101» de una dirección no es hashtag
