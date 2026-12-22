@@ -44,15 +44,40 @@ RE_LINEA = re.compile(r"(\d+)\s+(camisetas?|pantalonetas?)([^\n$]{0,60}?)\$\s?([
 N = {"una": 1}
 
 
+# 22/12 (…9838): «Tus 2 camisetas en talla L y 1 en talla XL quedan en $249.900» = 3 camisetas del mismo producto
+# en dos tallas. Antes se saltaba por traer dos números; ahora se suman las cantidades.
+RE_PARTE = re.compile(r"\b(\d)\s+(?:(camisetas?|pantalonetas?)\s+)?(?:en\s+|de\s+)?(?:la\s+)?(?:talla\s+)?"
+                      r"(?:xxl|2\s?xl|xl|s|m|l)\b", re.I)
+
+
+def _mezcla_tallas(texto):
+    """(cantidad_total, producto, valor) si un solo producto viene repartido en tallas y con un solo precio."""
+    if len(re.findall(r"\$\s?[\d.]{5,9}", texto)) != 1:
+        return None
+    antes, val = re.search(r"([^\n$]*)\$\s?([\d.]{5,9})", texto).groups()
+    prods = {p.lower()[:3] for p in re.findall(r"camiset|pantalonet", antes, re.I)}
+    partes = RE_PARTE.findall(antes)
+    if len(prods) != 1 or len(partes) < 2 or not re.search(r"\by\b", antes):
+        return None
+    if len(re.findall(r"\d+", antes)) != len(partes):
+        return None   # hay otros números (precios por unidad, fechas…): no se adivina
+    prod = "camisetas" if "cam" in prods else "pantalonetas"
+    return sum(int(n) for n, _ in partes), prod, int(val.replace(".", ""))
+
+
 def esperado(texto, anterior=False):
     """(cantidad, producto, dicho, correcto) si es un pedido de UN producto (1-6 prendas) con precio que no cuadra."""
     if RE_ZONA_LEJANA.search(texto):
         return None   # total con aporte al flete de zona lejana
+    mezcla = _mezcla_tallas(texto)
     lineas = RE_LINEA.findall(texto)
     prods = {p.lower()[:3] for _, p, _, _ in lineas}
-    if len(lineas) != 1 or len(prods) != 1 or re.search(r"\d", lineas[0][2]):
+    if mezcla:
+        n, prod, val = mezcla
+    elif len(lineas) != 1 or len(prods) != 1 or re.search(r"\d", lineas[0][2]):
         return None   # mezclas y varios renglones: los revisa la asesora con los Bloques 19/20
-    n, prod, val = int(lineas[0][0]), lineas[0][1].lower(), int(lineas[0][3].replace(".", ""))
+    else:
+        n, prod, val = int(lineas[0][0]), lineas[0][1].lower(), int(lineas[0][3].replace(".", ""))
     tabla = CAM if prod.startswith("cam") else PAN
     if n not in tabla:
         return None
@@ -66,6 +91,8 @@ def esperado(texto, anterior=False):
         validos |= {round(v * 0.95) for v in list(validos)} | {round(v * 0.95) // 5 * 5 for v in list(validos)}
     if any(abs(val - v) <= 5 for v in validos):
         return None
+    if _tiene(anterior, clave):
+        bien = (CAM_ANT if tabla is CAM else PAN_ANT)[n]   # 22/12: venía con el precio anterior
     return n, prod, val, bien
 
 
@@ -121,19 +148,25 @@ def correccion(texto, anterior=False):
         return None
     if re.search(r"camiset", texto, re.I) and re.search(r"pantalonet", texto, re.I):
         return None
+    mezcla = _mezcla_tallas(texto)
     hallados = RE_CANT.findall(texto)
-    if len({(n, p.lower()[:3]) for n, p, _, _ in hallados}) != 1 or re.search(r"\d", hallados[0][2]):
+    if mezcla:
+        n, prod, val = mezcla
+    elif len({(n, p.lower()[:3]) for n, p, _, _ in hallados}) != 1 or re.search(r"\d", hallados[0][2]):
         return None
-    n, prod, _, val = hallados[0]
-    n, val = int(n), int(val.replace(".", ""))
+    else:
+        n, prod, _, val = hallados[0]
+        n, val = int(n), int(val.replace(".", ""))
     tabla = CAM if prod.lower().startswith("cam") else PAN
     if n not in tabla or abs(tabla[n] - val) <= 5:
         return None
     ant = CAM_ANT if tabla is CAM else PAN_ANT
-    if _tiene(anterior, "cam" if tabla is CAM else "pan") and abs(ant[n] - val) <= 5:
+    venia = _tiene(anterior, "cam" if tabla is CAM else "pan")
+    if venia and abs(ant[n] - val) <= 5:
         return None   # cliente que ya venía con el precio anterior: se le respeta
     nombre = ("camiseta" if n == 1 else "camisetas") if tabla is CAM else ("pantaloneta" if n == 1 else "pantalonetas")
-    precio = f"{tabla[n]:,}".replace(",", ".")
+    # 22/12: al cliente que venía con el precio anterior se le corrige a ESE precio, no al nuevo
+    precio = f"{(ant if venia else tabla)[n]:,}".replace(",", ".")
     verbo = "te queda" if n == 1 else "te quedan"
     return f"Te corrijo 🙏 {n} {nombre} {verbo} en ${precio}, con envío gratis y pagas al recibir."
 

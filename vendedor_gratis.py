@@ -223,7 +223,8 @@ def ronda(args, estado):
             key=lambda c: c.get("lastTs") or 0, reverse=True)[: args.max]
     os.makedirs(INFORMES, exist_ok=True)
     salida = os.path.join(INFORMES, f"gratis-{datetime.now():%Y-%m-%d}.jsonl")
-    print(f"{datetime.now():%H:%M:%S} · {len(candidatos)} chats · modo {args.modo} · sin IA ($0)")
+    print(f"{datetime.now():%H:%M:%S} · {len(candidatos)} chats · modo {args.modo} · sin IA ($0)"
+          + (f" · fotos en chats sin leer: {'APAGADAS' if estado.get('vitsl:off') else 'activas'}" if args.vitrina else ""))
     for conv in candidatos:
         tel = conv["from"]
         contacto = {**conv, **crm.get(tel, {})}
