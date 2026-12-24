@@ -617,6 +617,20 @@ def ronda_cotizar(args, estado):
         guardar_estado(estado)
 
 
+def hay_conexion(intentos=3, espera=8):
+    """¿Esta máquina alcanza a Logichat? 23/12: 13 de 60 rondas se perdían enteras (8 min de reintentos)."""
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(logichat.BASE)
+    for _ in range(intentos):
+        try:
+            socket.create_connection((u.hostname, u.port or 443), timeout=espera).close()
+            return True
+        except OSError:
+            time.sleep(2)
+    return False
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--modo", choices=["prueba", "sombra"], default="prueba")
@@ -630,6 +644,11 @@ def main():
     p.add_argument("--duracion", type=int, default=0, help="segundos máximos de ejecución (0 = sin límite)")
     p.add_argument("--cada-crm", type=int, default=600, help="segundos entre actualizaciones del CRM")
     args = p.parse_args()
+    if args.vigilar and not hay_conexion():
+        # Salir ya: el flujo encadena la siguiente ronda en otra máquina. La pausa evita relanzar sin parar.
+        print(f"{datetime.now():%H:%M:%S} ! esta máquina no conecta con Logichat: sigue la próxima ronda")
+        time.sleep(45)
+        return
     inicio, ultimo_crm = time.time(), 0
     estado = json.load(open(ESTADO)) if (args.modo == "sombra" and os.path.exists(ESTADO)) else {}
     salida = None
