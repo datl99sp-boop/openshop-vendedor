@@ -96,6 +96,26 @@ def esperado(texto, anterior=False):
     return n, prod, val, bien
 
 
+def mezcla_mal_registrada(texto, anterior=False):
+    """23/12 (…2540): registró 3 camisetas + 3 pantalonetas en $379.800 (sumó los dos combos; son $356.838).
+    (camisetas, pantalonetas, dicho, correcto) si el total de un pedido mezclado de hasta 6 no es el de la tabla."""
+    if anterior or RE_ZONA_LEJANA.search(texto) or re.search(r"por mayor|\$\s?(45|38)\.000", texto, re.I):
+        return None   # precio anterior, zona lejana o mayorista: no se adivina
+    cam = {int(n) for n in re.findall(r"\b(\d+)\s+camisetas?\b", texto, re.I)}
+    pan = {int(n) for n in re.findall(r"\b(\d+)\s+pantalonetas?\b", texto, re.I)}
+    vals = [int(v.replace(".", "")) for v in re.findall(r"\$\s?(\d{2,3}\.\d{3})\b", texto)]
+    if len(cam) != 1 or len(pan) != 1 or not vals:
+        return None
+    c, n = cam.pop(), pan.pop()
+    if not (c and n and c + n <= 6):
+        return None
+    import promos
+    bien = promos.precio_total(c, n)
+    if any(abs(v - b) <= 10 for v in vals for b in (bien, bien * 0.95)):
+        return None
+    return c, n, max(vals), bien
+
+
 def revisar(tel, contacto, msgs, estado, aplicar=True):
     """Devuelve el texto de la nota si encontró un precio malo en un pedido registrado (una vez por mensaje)."""
     if not estado.get("precio:limpio") or time.time() - estado["precio:limpio"] > 86400:
@@ -113,7 +133,11 @@ def revisar(tel, contacto, msgs, estado, aplicar=True):
         if estado.get(clave):
             continue
         estado[clave] = time.time()
-        r = esperado(t, precio_anterior(msgs))
+        ant = precio_anterior(msgs)
+        r = esperado(t, ant)
+        mix = None if r else mezcla_mal_registrada(t, ant)
+        if mix:
+            r = (mix[0] + mix[1], f"prendas ({mix[0]} camisetas + {mix[1]} pantalonetas)", mix[2], mix[3])
         if not r:
             continue
         n, prod, val, bien = r

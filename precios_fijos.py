@@ -12,7 +12,7 @@ CAMBIO_PANTALONETAS_MS = 1797474506000   # 16/12/2026 ~19:28 (hora Colombia)
 
 # 21/12 (dueño): mismo trato para camisetas: quien ya venía cotizando con el precio anterior lo conserva.
 CAMISETAS_ANTERIOR = {1: 99900, 2: 149900, 3: 189900, 4: 229900, 5: 269900, 6: 309900}
-CAMBIO_CAMISETAS_MS = 1797831507000   # 21/12/2026 ~10:38 (hora Colombia)
+CAMBIO_CAMISETAS_MS = 1797831507000   # 21/12/2026 00:38 (hora Colombia)
 
 
 def verificar(*tablas):
