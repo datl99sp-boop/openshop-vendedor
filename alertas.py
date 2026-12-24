@@ -49,7 +49,13 @@ def avisar_datos(c, estado, enviar, log=print, valor=None, ahora=None):
             estado[k + tel] = ahora   # que la ronda normal no la repita
     return ok
 RE_PEDIDO_BOT = re.compile(r"pedido qued[oó] registrad", re.I)
-RE_ASESOR_BOT = re.compile(r"(le aviso|ya le paso|te comunico|te paso) (al|con (el|un|una)) asesor", re.I)
+# 24/12: el robot dice «le aviso a LA asesora» y solo se detectaba «al asesor» (2 de 11 promesas en 4 días).
+RE_ASESOR_BOT = re.compile(r"(le aviso|ya le paso|te comunico|te paso) (a la|al|con (el|la|un|una)) asesor", re.I)
+# 24/12 (dueño): los que se quejan, al WhatsApp de Ximena para que lo resuelva.
+RE_QUEJA = re.compile(r"no (me )?(lo|la|los|las) (env[ií]en|manden)|cancel(en|e) (eso|el|mi|ese)|ya no quiero (el|ning[uú]n|ese|mi) pedido|"
+                      r"sigue en bucaramanga|no avanza|no se mueve|qu[eé] desgaste|mal servicio|p[eé]sim[oa]|me (enga[ñn]aron|robaron|mintieron)|"
+                      r"(talla|camiseta|pantaloneta|prenda|pedido|dise[ñn]o)s? (equivocad|que no ped[ií])|(lleg[oó]|vino|mandaron) (mal|dañad|rot|otr)|"
+                      r"no era(n)? (la|el|lo|las|los) que ped[ií]|que no ped[ií]|nadie (me )?(responde|contesta)|quejar(me)?\b|pongo la queja", re.I)
 RE_DUDA = re.compile(r"\b(reclam\w*|no me ha llegado|no ha llegado|no me lleg\w*|devoluci\w*|devolver|cambiar|"
                      r"cambio de talla|garant\w*|estafa|asesor\w*|persona real|humano|ll[aá]m(ame|enme)|urgente|"
                      r"transfer[ií]|comprobante|ya pagu[eé]|ya consign\w*|gu[ií]a|d[oó]nde (est[aá]|va) mi pedido|cancelar)",
@@ -79,6 +85,9 @@ def clasificar(c):
     if c.get("lastFromClient"):
         if _datos(t):
             return "pedido", "mandó sus datos de envío"
+        m = RE_QUEJA.search(t)
+        if m:
+            return "duda", f"RECLAMO, escribió «{m.group(0)}»"
         m = RE_DUDA.search(t)
         if m:
             return "duda", f"escribió «{m.group(0)}»"

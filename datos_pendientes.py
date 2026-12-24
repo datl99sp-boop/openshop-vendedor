@@ -16,6 +16,9 @@ RE_PIDIO = re.compile(r"nombre completo|me faltan? tus datos|tus datos de env[i�
 RE_REGISTRADO = re.compile(r"pedido qued[oó] registrad", re.I)
 RE_YA_PIDE = re.compile(r"(solo )?me falta|falta(n)? (tu|el|la)|te queda as[ií]|c[oó]mo prefieres pagar|pedido qued", re.I)
 ESPERA_S = 120
+# 24/12: a un cliente que dijo «no lo envíen» se le pidió el teléfono 3 veces.
+RE_NO_ENVIAR = re.compile(r"no (me )?(lo|la|los|las) (env[ií]en?|manden?)|ya no (lo |la |los |las )?(quiero|deseo|necesito)|cancel(en|e) (eso|el|mi|ese)|"
+                          r"\bno[,. ]+(muchas )?gracias|no me interesa", re.I)
 
 
 def _txt(m):
@@ -56,6 +59,8 @@ def evaluar(tel, contacto, msgs, estado, ahora=None):
     if vd._cliente(msgs[-1]):
         return None   # el bot todavía no le ha respondido: que responda él primero
     textos = [_txt(m) for m in cli]
+    if any(RE_NO_ENVIAR.search(t) for t in textos):
+        return None
     falta = faltantes(textos)
     hay_algo = len(falta) < 2 or any(vd.RE_TELEFONO.search(t) for t in textos) or any(vd.RE_NOMBRE.search(t) or vd.RE_CIUDAD.search(t) for t in textos)
     if not falta or not hay_algo:

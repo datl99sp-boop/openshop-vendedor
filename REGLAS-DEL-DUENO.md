@@ -294,3 +294,12 @@ Arreglos:
 - Hecho: precios_fijos.py (CAMISETAS, CAMISETAS_ANTERIOR, CAMBIO_CAMISETAS_MS), promos, vendedor_gratis, cotizador, catálogo,
   corrector de precios (respeta precio anterior por producto), prompt (reemplazos con respaldo + Bloque 65; mezclas recalculadas).
 
+## 24/12 — Aprender de las asesoras + quejas a Ximena (pedido del dueño)
+- «Que el robot también analice cuando lo han apagado, cómo las asesoras siguen contestando y que aprenda de eso».
+  `aprender_asesoras.py` separa lo que ellas escriben a mano (`sentBy`), mide qué respuestas funcionan y lista a quién le
+  deben respuesta. `noche.py` corre descarga + autorrevisión + asesoras en un solo comando.
+- Lo aprendido (215 chats, 4 días): confirmar «sí está disponible» → 75 % contesta y 26 % manda dirección;
+  «¿deseas realizar el pedido?» → 0 de 26 mandó dirección. Bloque 69: guía que dice «1», disponibilidad y diseño de repuesto,
+  no estorbar cuando la asesora cuadra el pedido, «no lo envíen», recoger el paquete, llegó mal, no suponer la ciudad.
+- Alertas: «le aviso a LA asesora» ya dispara aviso (antes solo «al asesor») y las quejas salen como RECLAMO.
+- `datos_pendientes`: a quien dijo «no lo envíen / ya no quiero / no gracias» no se le piden más datos.
